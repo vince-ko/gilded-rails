@@ -390,9 +390,14 @@ table.res tr.tot td{font-family:var(--display);font-size:19px;font-weight:700}
     <p class="tl" id="pf-note" aria-live="polite"></p>
   </div>
   <div id="mapbox" hidden><p><b>Map</b></p><div class="seg mode" id="seg-map"></div></div>
-  <div class="seg mode" id="seg-mode"><button type="button" data-mode="bots" aria-pressed="true">Play bots</button><button type="button" data-mode="pass" aria-pressed="false">Pass the phone</button><button type="button" id="tp-btn" data-act="twophone" hidden>Two phones</button></div>
+  <div class="seg mode" id="seg-mode"><button type="button" data-mode="bots" aria-pressed="true">Play bots</button><button type="button" data-mode="pass" aria-pressed="false">Pass the phone</button><button type="button" data-mode="net" id="net-btn" aria-pressed="false" hidden>Online</button><button type="button" id="tp-btn" data-act="twophone" hidden>Two phones</button></div>
   <div id="p2box" hidden><p><b>Second player</b></p><div class="p2row" id="p2row"></div></div>
-  <div id="botbox"><p><b>Opponents</b> <span class="tl">pick one or more</span></p>
+  <div id="netbox" hidden><p><b>Play online</b> <span class="tl">start a game below, or join with a code</span></p>
+  <div class="netjoin"><input id="net-code" maxlength="8" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Game code" enterkeyhint="go"><button type="button" class="btn" data-act="netjoin">Join game</button></div>
+  <div class="p2row" id="net-who" hidden></div>
+  <p class="tl" id="net-msg" aria-live="polite"></p>
+  <p class="tl"><button type="button" class="plink" data-act="nettest">Test the connection</button></p></div>
+  <div id="botbox"><p><b>Opponents</b> <span class="tl" id="bot-note">pick one or more</span></p>
   <div class="seg" id="seg-opp"><button type="button" data-bot="1" aria-pressed="true"><span class="bots"><svg class="bot" viewBox="0 0 24 24" aria-hidden="true"><use href="#bot-cat"/></svg></span><span class="bl">Ada</span><small class="btag">Planner</small><small class="bst"></small></button><button type="button" data-bot="2" aria-pressed="false"><span class="bots"><svg class="bot" viewBox="0 0 24 24" aria-hidden="true"><use href="#bot-walrus"/></svg></span><span class="bl">Bram</span><small class="btag">Baron</small><small class="bst"></small></button><button type="button" data-bot="3" aria-pressed="false"><span class="bots"><svg class="bot" viewBox="0 0 24 24" aria-hidden="true"><use href="#bot-koala"/></svg></span><span class="bl">Cleo</span><small class="btag">Sprinter</small><small class="bst"></small></button></div>
   <p class="dfh"><b>Difficulty</b> <span class="tl" id="diff-note"></span></p>
   <div class="seg mode" id="seg-diff"><button type="button" data-diff="easy" aria-pressed="false">Easy</button><button type="button" data-diff="normal" aria-pressed="true">Normal</button><button type="button" data-diff="hard" aria-pressed="false">Hard</button></div></div>
@@ -405,6 +410,14 @@ table.res tr.tot td{font-family:var(--display);font-size:19px;font-weight:700}
   <div class="link" id="linkbox"><p><b>Connection check</b></p><p id="link-me"></p><p id="link-them"></p><button type="button" class="plink" data-act="linkcheck">Check again</button></div>
   <p class="tl">Playing a live game across two phones isn’t built yet. This shows when both phones are connected.</p>
   <div class="mrow"><button class="btn go" data-act="linkclose">Done</button></div>
+</div></div>
+
+<div class="ov" id="ov-invite" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="iv-h">
+  <h2 id="iv-h">Game created</h2>
+  <p>Send this to the other player. They open the link, or type the code on the Online tab.</p>
+  <p class="bigcode" id="iv-code"></p>
+  <div class="mrow"><button class="btn go" data-act="netshare">Send invite</button><button class="btn" data-act="invclose">Start playing</button></div>
+  <p class="tl">You can pick your tickets now. The game waits for them.</p>
 </div></div>
 
 <div class="pass" id="pass" role="dialog" aria-modal="true" aria-labelledby="pass-name" hidden>
@@ -627,6 +640,16 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .seg .bst{font-size:11px;font-weight:500;color:var(--muted);line-height:1.15;text-align:center;margin-top:-2px}
 .seg.mode button{font-size:14px;line-height:1.15}
 #ov-link{z-index:60}
+#ov-invite{z-index:60}
+.sheet p.bigcode{font:700 34px/1.1 var(--display,inherit);letter-spacing:.3em;text-align:center;margin:10px 0 14px;padding-left:.3em}
+#netbox{margin:10px 0}
+.netjoin{display:flex;gap:8px;margin:8px 0}
+.netjoin input{flex:1;min-width:0;font:700 20px/1 var(--display,inherit);letter-spacing:.28em;text-transform:uppercase;text-align:center;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:inherit}
+.netjoin .btn{flex:none}
+#net-who{margin:6px 0}
+.nstat{margin:2px 0 6px;line-height:1.35}
+.nstat.warn{color:var(--signal)}
+.ncode{font-family:var(--display,inherit);letter-spacing:.2em;font-size:1.15em}
 /* opening dialog is a full-screen page */
 #ov-setup,#ov-setup[hidden]{align-items:stretch}
 #ov-setup{background:var(--panel)}
@@ -724,6 +747,7 @@ body{font-variant-numeric:tabular-nums lining-nums}
 /* map loader: which map to play comes from ?map=id, else the last one chosen, else the Northeast */
 (function(){var id=null;try{var q=/[?&]map=([\w-]+)/.exec(location.search);id=q&&q[1];if(!id)id=localStorage.getItem('gr_map');}catch(e){}window.GR_MAP_PICK=id;})();
 </script>
+<script src="fb-config.js"></script>
 <script src="maps/northeast.js"></script>
 <script>
 /* map check: catches typos in a map file (unknown city, bad colour, unreachable ticket) and says what is wrong */
@@ -2652,9 +2676,9 @@ function render(){
   var p0=S.players[me()],isMe=!S.allAI;
   var st='';
   if(!S.over&&S.phase==='play'&&!cur().ai&&!ui.busy&&S.draws===0&&(!S.hot||S.turn===S.seat)&&!hasAction(cur()))st='No legal move.<span class="sub"><button class="btn" style="margin-top:8px" data-act="pass">Pass turn</button></span>';
-  $('status').innerHTML=st;
+  $('status').innerHTML=st+netStatusHTML();
   // one-time hint on the very first turn, and the final-round notice
-  if(!S.over&&S.phase==='play'&&!S.pending&&!cur().ai&&!ui.busy&&!ui.hinted){ui.hinted=true;toast('Your turn: draw 2 cards, claim a route, or draw tickets.',5200);}
+  if(!S.over&&S.phase==='play'&&!S.pending&&!cur().ai&&!ui.busy&&!ui.hinted&&(!S.hot||S.turn===S.seat)){ui.hinted=true;toast('Your turn: draw 2 cards, claim a route, or draw tickets.',5200);}
   if(S.final&&!ui.finalSeen){ui.finalSeen=true;toast('Final round: everyone gets one more turn.',4200);}
   // selection box: the claim buttons live in the sheet on the map; this box lists what is claimable
   var selEl=$('selection'),html='';
@@ -2884,12 +2908,12 @@ function revStart(){
    'me' is the first profile; others are in P.list. Each profile has its own saved game. */
 var LSKEY='gr.profile.v1';
 var PFCOL=['#2457c4','#1f9444','#8c58d0','#c77a1d','#1c7f86'];
-function blankP(){return {uid:null,name:'',nameT:0,list:[],sel:'me',games:{},saves:{},gone:[],meCut:0,bots:[1],mode:'bots',p2:'',diff:'normal'};}
+function blankP(){return {uid:null,name:'',nameT:0,list:[],sel:'me',games:{},saves:{},gone:[],meCut:0,bots:[1],nbots:[],mode:'bots',p2:'',diff:'normal'};}
 var P=blankP();
 var CLOUD={db:null,state:'loading',q:{},busy:{}};
 var pfMode=null; // null, 'new' or 'ren'
 function lsRead(){try{var d=JSON.parse(localStorage.getItem(LSKEY));if(d&&d.games){
-  P={uid:d.uid||null,name:d.name||'',nameT:d.nameT||0,list:d.list||[],sel:d.sel||'me',games:d.games,saves:d.saves||(d.save?{me:d.save}:{}),gone:d.gone||[],meCut:d.meCut||0,bots:d.bots&&d.bots.length?d.bots:[1],mode:d.mode||'bots',p2:d.p2||'',diff:(d.diff==='easy'||d.diff==='hard')?d.diff:'normal'};}}catch(e){}}
+  P={uid:d.uid||null,name:d.name||'',nameT:d.nameT||0,list:d.list||[],sel:d.sel||'me',games:d.games,saves:d.saves||(d.save?{me:d.save}:{}),gone:d.gone||[],meCut:d.meCut||0,bots:d.bots&&d.bots.length?d.bots:[1],nbots:Array.isArray(d.nbots)?d.nbots.filter(function(x){return x>=1&&x<=3;}).slice(0,2):[],mode:d.mode||'bots',p2:d.p2||'',diff:(d.diff==='easy'||d.diff==='hard')?d.diff:'normal'};}}catch(e){}}
 function lsWrite(){try{localStorage.setItem(LSKEY,JSON.stringify(P));}catch(e){}}
 function userPath(){return 'data/users/'+P.uid;}
 function savePath(id){return id==='me'?'/save':'/profile/saves/'+id;}
@@ -2967,6 +2991,221 @@ function cloudLoad(){
     });
   }).catch(function(){clearTimeout(slow);CLOUD.state='local';showProfile();});
 }
+/* ================= ONLINE PLAY =================
+   Two phones, one game. The game lives in a Firebase Realtime Database room (rooms/CODE):
+   s = the whole game as text, h = a tiny header (version, who wrote it, player names, map).
+   Only the phone whose turn it is writes. The other phone checks the header every few seconds
+   and loads the new game when the version goes up. Bots are played by whichever person moved last. */
+var NET={on:false,code:'',seat:0,who:'me',v:0,sig:'',busy:false,pend:null,err:0,seenAt:0,names:['',''],timer:0,jc:''};
+var NET_SV=1,NET_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',NET_LEN=5; // NET_SV: bump it when the saved game changes shape, so old and new copies refuse to mix
+function netOK(){return !!(window.GR_FB&&window.GR_FB.url&&window.fetch);}
+function netMs(){return (DBG&&window.__GR_POLL)||2800;}
+function netTake_ms(){return (DBG&&window.__GR_TAKE)||25000;}
+function gmode(){return P.mode==='net'&&!netOK()?'bots':P.mode;}
+function netURL(path){return String(window.GR_FB.url).replace(/\/+$/,'')+'/rooms/'+path+'.json';}
+function netReq(method,path,body){
+  var o={method:method},ac=window.AbortController?new AbortController():null,tm=0;
+  if(ac){o.signal=ac.signal;tm=setTimeout(function(){ac.abort();},12000);}
+  if(body!==undefined)o.body=JSON.stringify(body);
+  return fetch(netURL(path),o).then(function(r){clearTimeout(tm);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();},function(e){clearTimeout(tm);throw e;});
+}
+function netWhy(e){
+  var m=String(e&&e.message||e||'');
+  if(/HTTP 40[13]/.test(m))return 'The game server said no ('+m+'). Check the database rules.';
+  if(/HTTP 404/.test(m))return 'The database was not found (404). Check the address in fb-config.js.';
+  if(/HTTP/.test(m))return 'The game server had a problem ('+m+'). Try again in a moment.';
+  return 'Could not reach the game server. Check your connection and try again.';
+}
+function netMsg(t){var m=$('net-msg');if(m)m.textContent=t||'';var w=$('net-who');if(w)w.hidden=true;}
+function netName(){var n=nameOf(selId());return String(n||'').trim();}
+function netSig(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||k==='nv'))?undefined:v;});} // to compare two games
+function netBody(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'))?undefined:v;});} // what is sent: the game and its version number together // what is shared: everything except this phone's own seat and profile
+function ntr(){if(DBG){(window.__nlog=window.__nlog||[]).push([Date.now()%100000].concat([].slice.call(arguments)));}}
+function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];}
+function netOff(){clearTimeout(NET.timer);NET.on=false;NET.code='';NET.pend=null;NET.busy=false;}
+function netEnter(){applyName();resetBoard();pickSel={};$('ov-setup').hidden=true;ML.home();render();save();runAI();}
+function netCreate(){
+  if(!netOK())return;
+  var nm=netName(),bots=(P.nbots||[]).slice(),tries=0,old=S;
+  if(!nm){netMsg('Add your name first: tap New above and type it.');return;}
+  netMsg('Creating the game\u2026');$('su-start').disabled=true;
+  function fail(e){S=old;showProfile();netMsg(netWhy(e));}
+  (function pick(){
+    var code='';for(var i=0;i<NET_LEN;i++)code+=NET_CH.charAt(Math.floor(Math.random()*NET_CH.length));
+    netReq('GET',code+'/h/v').then(function(v){
+      if(v!==null&&v!==undefined){if(++tries>8)throw new Error('busy');return pick();}
+      clearTimeout(aiTimer);
+      newGame(bots.length+1,false,2,[nm,'Player 2'].concat(bots.map(function(b){return PNAME[b];})),P.diff||'normal');
+      S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=selId();S.hot=true;S.seat=0;S.net={code:code};S.drv=0;S.nv=1;
+      var sig=netSig(),body=netBody();
+      return netReq('PUT',code,{h:{v:1,t:Date.now(),w:0,n0:nm,n1:'',m:MAP.id,ver:MAPVER,sv:NET_SV,b:BUILD},s:body}).then(function(){
+        netReset(code,0,S.who,1);NET.sig=sig;NET.names=[nm,''];
+        try{localStorage.setItem('gr.net.'+code,JSON.stringify({seat:0}));}catch(e){}
+        netMsg('');netEnter();netSched();$('iv-code').textContent=code;$('ov-invite').hidden=false;
+      });
+    }).catch(fail);
+  })();
+}
+function netJoin(raw,asSeat){
+  var code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!netOK())return;
+  if(code.length<4){netMsg('Type the game code first.');return;}
+  NET.jc=code;netMsg('Looking for game '+code+'\u2026');
+  netReq('GET',code).then(function(room){
+    if(!room||!room.h||typeof room.s!=='string'){netMsg('No game with the code '+code+'. Check it and try again.');return;}
+    var h=room.h;
+    if(h.sv!==NET_SV){netMsg('That game was made with a different version. Refresh this page, and ask them to refresh theirs.');return;}
+    if(h.m!==MAP.id){
+      if(window.GR_MAPS&&window.GR_MAPS[h.m]){try{localStorage.setItem('gr_map',h.m);}catch(e){}location.href=location.pathname+'?map='+encodeURIComponent(h.m)+'&join='+code;return;}
+      netMsg('That game uses a map this copy does not have.');return;}
+    if(h.ver!==MAPVER){netMsg('That game was made with a different version. Refresh this page, and ask them to refresh theirs.');return;}
+    var rec=null;try{rec=JSON.parse(localStorage.getItem('gr.net.'+code)||'null');}catch(e){}
+    var seat=asSeat,claim=null;
+    if(seat==null&&rec&&(rec.seat===0||rec.seat===1))seat=rec.seat;
+    if(seat==null){
+      if(!h.n1){if(!netName()){netMsg('Add your name first: tap New above and type it, then tap Join game.');return;}seat=1;claim=netName();if(claim===h.n0)claim+=' 2';}
+      else{ // both seats are taken: ask who this is
+        var w=$('net-who');w.textContent='';
+        [h.n0,h.n1].forEach(function(n,i){var b=el('button','',n||('Player '+(i+1)));b.type='button';b.setAttribute('data-act','netseat');b.setAttribute('data-seat',String(i));w.append(b);});
+        $('net-msg').textContent='Both seats are taken. Which player are you?';w.hidden=false;return;}
+    }
+    function go(){
+      netReset(code,seat,selId(),0);NET.names=[String(h.n0||''),String(claim||h.n1||'')];
+      if(!netLoad(room.s,h.v||0)){netOff();netMsg('That game could not be read.');return;}
+      try{localStorage.setItem('gr.net.'+code,JSON.stringify({seat:seat}));}catch(e){}
+      netMsg('');netEnter();netSched();
+    }
+    return claim?netReq('PATCH',code+'/h',{n1:claim}).then(go):go();
+  }).catch(function(e){netMsg(netWhy(e));});
+}
+function netLoad(raw,v){ // put a game that came from the room into S, as this phone's seat
+  var g;try{g=JSON.parse(raw);}catch(e){return false;}
+  if(!g||!g.players||g.ver!==MAPVER||!g.net)return false;
+  v=Math.max(+g.nv||0,v||0);g.hot=true;g.seat=NET.seat;g.who=NET.who;g.nv=v;
+  clearTimeout(aiTimer);S=g;NET.v=v;NET.seenAt=Date.now();ntr('load',v,g.tc);
+  applyName();NET.sig=netSig();return true;
+}
+function netAttach(){ // a saved online game was reopened: catch up with the room
+  var code=S.net.code;
+  netReset(code,S.seat,S.who||selId(),S.nv||0);
+  ui.busy=true;render();
+  netReq('GET',code).then(function(room){
+    if(!room||!room.h||typeof room.s!=='string'){netOff();ui.busy=false;render();toast('This online game is no longer on the server. Playing on from your saved copy.',4200);return;}
+    NET.names=[String(room.h.n0||''),String(room.h.n1||'')];
+    if((room.h.v||0)>NET.v){netTake(room.s,room.h.v,true);return;}
+    applyName();var rs='';try{var rg=JSON.parse(room.s);delete rg.nv;rs=JSON.stringify(rg);}catch(e){}
+    NET.sig=netSig();if(NET.sig!==rs){NET.sig='';netPush();} // this phone is ahead: send what it has
+    ui.busy=false;netSched();runAI();
+  }).catch(function(){NET.err++;ui.busy=false;netSched();runAI();});
+}
+function netTake(raw,v,quiet){ // the other phone moved: load the new game
+  if(!quiet){var nv0=0;try{nv0=+JSON.parse(raw).nv||0;}catch(e){}if(Math.max(nv0,0)<=NET.v)return;}
+  var prev=S&&S.log&&S.log.length?S.log[S.log.length-1]:null,wasOver=S&&S.over;
+  if(!netLoad(raw,v)){ui.busy=false;return;}
+  tunClear();ui.tunId=0;ui.sel=null;ui.focus=null;ui.frSel=null;ui.busy=false;ui.lmSeen=S.lastMove;
+  if(quiet){resetBoard();}else if(!wasOver)netNews(prev);
+  render();runAI();
+}
+function netNews(prev){
+  var i=-1;if(prev)for(var k=S.log.length-1;k>=0;k--){if(S.log[k].t===prev.t&&S.log[k].p===prev.p){i=k;break;}}
+  var fresh=S.log.slice(i+1).filter(function(l){return l.p!=null&&l.p!==S.seat&&!l.s&&!/Final round/.test(l.t);});
+  var mine=need()===S.seat&&!S.over;
+  if(!fresh.length){if(mine)toast('<b>Your turn.</b>',2800);return;}
+  var l=fresh[fresh.length-1],q=S.players[l.p],t=l.t;
+  if(q&&!q.ai)t=t.replace(/drew a \w+ card from the deck/,'drew a card from the deck');
+  toast(esc(t)+(mine?' <b>Your turn.</b>':''),3200,pcol(l.p));
+}
+function netNames(h){
+  var a=String(h.n0||''),b=String(h.n1||'');
+  if(a===NET.names[0]&&b===NET.names[1])return;
+  NET.names=[a,b];if(S&&S.net){applyName();render();}
+}
+function netSched(){
+  clearTimeout(NET.timer);if(!NET.on)return;
+  if(S&&S.over&&NET.pend===null&&!NET.busy){NET.on=false;return;}
+  var wait=S&&!S.over&&need()!==S.seat,ms=document.hidden?20000:(wait?netMs():netMs()*3);
+  if(NET.err>2)ms=Math.min(30000,ms*(NET.err-1));
+  NET.timer=setTimeout(netTick,ms);
+}
+function netTick(){
+  clearTimeout(NET.timer);
+  if(!NET.on||!S||!S.net||S.net.code!==NET.code){netOff();return;}
+  if(NET.busy){netSched();return;}
+  netReq('GET',NET.code+'/h').then(function(h){
+    NET.err=0;if(NET.busy||!NET.on)return;
+    if(!h)return;
+    netNames(h);
+    if((h.v||0)<NET.v&&NET.pend===null){ntr('heal',h.v,NET.v);NET.v=h.v||0;NET.sig='';NET.pend=true;netFlush();return;} // the room fell behind this phone (an old write landed late): send this phone's game again
+    if((h.v||0)>NET.v)return netReq('GET',NET.code+'/s').then(function(raw){if(NET.busy||typeof raw!=='string')return;netTake(raw,h.v);});
+    netBots();
+  }).catch(function(){NET.err++;if(NET.err===2)render();}).then(function(){if(NET.err===0&&$('status')&&/server/.test($('status').textContent))render();netSched();});
+}
+function netBots(){ // the person who was running the bots has gone quiet: this phone takes over
+  if(!S||S.over||S.phase!=='play'||S.drv===S.seat||document.hidden)return;
+  var w=need();if(w===S.seat||!S.players[w].ai)return;
+  if(Date.now()-NET.seenAt<netTake_ms())return;
+  S.drv=S.seat;NET.seenAt=Date.now();toast('Taking over the bots\u2026',2200);runAI();
+}
+function netPush(){ // send this phone's game to the room (newest state wins)
+  if(!NET.on||!S||!S.net||S.net.code!==NET.code)return;
+  if(netSig()===NET.sig&&NET.pend===null)return;
+  NET.pend=true;netFlush();
+}
+function netFlush(){
+  if(NET.busy||NET.pend===null)return;
+  NET.pend=null;NET.busy=true;
+  netReq('GET',NET.code+'/h/v').then(function(rv){
+    if(rv!==null&&rv>NET.v){ntr('conflict',rv,NET.v);NET.busy=false;netConflict();return;}
+    if(netSig()===NET.sig)return; // nothing new to send
+    var nv=NET.v+1,pv=S.nv;S.nv=nv;var sig=netSig(),body=netBody();S.nv=pv;ntr('push',nv,S.tc,rv);
+    return netReq('PUT',NET.code+'/s',body).then(function(){return netReq('PATCH',NET.code+'/h',{v:nv,t:Date.now(),w:NET.seat});}).then(function(){
+      NET.v=nv;S.nv=nv;NET.sig=sig;NET.seenAt=Date.now();var bad=NET.err>1;NET.err=0;if(bad)render();if(NET.pend!==null&&netSig()===NET.sig)NET.pend=null;});
+  }).catch(function(){NET.err++;NET.pend=true;if(NET.err===2)render();setTimeout(function(){if(NET.on)netFlush();},Math.min(30000,2000*NET.err));}
+  ).then(function(){NET.busy=false;if(NET.pend!==null&&NET.err===0)netFlush();netSched();});
+}
+function netConflict(){ // the other phone wrote first: theirs stands
+  netReq('GET',NET.code).then(function(room){
+    if(!room||typeof room.s!=='string')return;
+    NET.names=[String(room.h.n0||''),String(room.h.n1||'')];
+    NET.pend=null;toast('The other phone moved first. Showing the latest game.',3200);netTake(room.s,room.h.v||0,true);
+  }).catch(function(){NET.err++;});
+}
+function netMine(){if(S&&S.net){S.drv=S.seat;netPush();}} // called after this person's own move
+function runNet(){
+  if(!NET.on||NET.code!==S.net.code){if(S.over){ui.busy=false;render();save();return;}netAttach();return;}
+  if(S.over){ui.busy=false;ui.hold=0;render();save();netSched();return;}
+  var who=need(),pl=S.players[who];
+  if(who===S.seat){ui.busy=false;ui.hold=0;render();save();netSched();return;}
+  if(pl.ai&&S.drv===S.seat){ // this person runs the bots
+    ui.busy=true;render();var wait=1250+ui.hold;ui.hold=0;
+    aiTimer=setTimeout(function(){var pl0=S.log[S.log.length-1];aiStep();ui.sel=null;announce(pl0);save();netPush();runAI();},wait);
+    return;
+  }
+  ui.busy=false;ui.hold=0;render();save();netSched(); // wait for the other phone
+}
+function netStatusHTML(){
+  if(!S||!S.net)return '';
+  var h='',w=need();
+  if(!NET.names[1])h+='<div class="nstat">Game code <b class="ncode">'+esc(S.net.code)+'</b>. Waiting for the other player to join. <button type="button" class="plink" data-act="netshare">Share invite</button></div>';
+  else if(!S.over&&w!==S.seat&&!S.players[w].ai)h+='<div class="nstat">Waiting for '+esc(S.players[w].name)+'\u2026 <button type="button" class="plink" data-act="netnudge">Nudge</button></div>';
+  if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
+  return h;
+}
+function netShare(nudge){
+  var code=(S&&S.net&&S.net.code)||NET.code;if(!code)return;
+  var url=location.href.split(/[?#]/)[0]+'?join='+code,text=nudge?'Your turn in Gilded Rails!':'Join my Gilded Rails game. Code '+code;
+  if(navigator.share){navigator.share({title:'Gilded Rails',text:text,url:url}).catch(function(){});return;}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text+' '+url).then(function(){toast('Link copied. Paste it in a message.',2600);},function(){toast(esc(text)+' '+esc(url),7000);});}
+  else toast(esc(text)+' '+esc(url),7000);
+}
+function netTest(){
+  if(!netOK()){netMsg('Online play is not set up in this copy of the game.');return;}
+  netMsg('Testing\u2026');
+  netReq('PUT','ping',{t:Date.now(),s:'ok'}).then(function(){return netReq('GET','ping/s');}).then(function(v){netMsg(v==='ok'?'\u2713 Connected to the game server.':'The server answered, but not as expected.');}).catch(function(e){netMsg('\u2717 '+netWhy(e));});
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&NET.on)netTick();});
+window.addEventListener('online',function(){if(NET.on){NET.err=0;netTick();if(NET.pend!==null)netFlush();}});
+(DBG?window:{}).__net={NET:NET,tick:netTick,push:netPush,auto:function(){if(!S||S.over||need()!==S.seat)return false;if(S.tunnel){if(S.tunnel.pid!==S.seat)return false;tunnelResolve(!!S.tunnel.can);ui.sel=null;save();netMine();runAI();return true;}var pl=S.log[S.log.length-1];aiStep();ui.sel=null;announce(pl);save();netMine();runAI();return true;}};
 function profiles(){
   var all=[{id:'me',n:P.name||'You',c:'#c4122f'}].concat(P.list.map(function(x,i){return {id:x.id,n:x.n,c:PFCOL[i%PFCOL.length]};}));
   if(P.list.length&&!P.name&&!statsFor('me').g&&!savedGame('me'))all.shift(); // the first card was deleted
@@ -2975,6 +3214,7 @@ function profiles(){
 function nameOf(id){var x=P.list.filter(function(p){return p.id===id;})[0];return id==='me'?P.name:x&&x.n;}
 function applyName(){ // the seats show profile names instead of "You"
   if(!S||S.allAI||!S.gid)return;
+  if(S.net){if(NET.names[0])S.players[0].name=NET.names[0];if(NET.names[1])S.players[1].name=NET.names[1];return;}
   S.players[0].name=nameOf(S.who||'me')||'You';
   if(S.hot){var n=nameOf(S.who2)||'Guest';if(n===S.players[0].name)n+=' 2';S.players[1].name=n;}
 }
@@ -3014,7 +3254,7 @@ function persist(){ // called after every move
   var who=S.who||'me',json='',old=P.saves[who]||{t:0,json:''};
   if(S.over){
     if(!S.recDone){S.recDone=1;recStore();}
-    var seats=[[who,0,S.gid]];
+    var seats=[[who,S.net?S.seat:0,S.gid]];
     if(S.hot&&S.who2&&S.who2!=='guest'&&P.gone.indexOf(S.who2)<0)seats.push([S.who2,1,S.gid+'_2']);
     seats.forEach(function(q){
       if(P.games[q[2]])return;
@@ -3054,13 +3294,13 @@ function showBots(){
   showDiff();
   var bs=botStats();
   Array.prototype.forEach.call($('seg-opp').children,function(b){
-    b.setAttribute('aria-pressed',P.bots.indexOf(+b.getAttribute('data-bot'))>=0?'true':'false');
+    b.setAttribute('aria-pressed',(gmode()==='net'?P.nbots:P.bots).indexOf(+b.getAttribute('data-bot'))>=0?'true':'false');
     var s=bs[PNAME[+b.getAttribute('data-bot')]],e=b.querySelector('.bst');
     if(s&&e)e.textContent=s.w+(s.w===1?' win':' wins')+' \u00B7 '+s.g+(s.g===1?' game':' games');
   });
 }
 function dropGame(){ // take a deleted profile's game off the board
-  clearTimeout(aiTimer);S.gid=null;newGame(1,false);resetBoard();render();$('pickpanel').hidden=true;
+  clearTimeout(aiTimer);netOff();S.gid=null;newGame(1,false);resetBoard();render();$('pickpanel').hidden=true;
 }
 function pfDelete(){
   var id=selId(),now=Date.now();
@@ -3069,9 +3309,11 @@ function pfDelete(){
   purge();P.sel=profiles()[0].id;pfMode=null;lsWrite();cloudPut('/profile',profDoc());showProfile();
 }
 function showMode(){
-  var hot=P.mode==='pass';
-  Array.prototype.forEach.call($('seg-mode').children,function(b){if(!b.hasAttribute('data-mode'))return;b.setAttribute('aria-pressed',b.getAttribute('data-mode')===(hot?'pass':'bots')?'true':'false');});
-  $('p2box').hidden=!hot;$('botbox').hidden=hot;
+  var gm=gmode(),hot=gm==='pass';
+  Array.prototype.forEach.call($('seg-mode').children,function(b){if(!b.hasAttribute('data-mode'))return;b.setAttribute('aria-pressed',b.getAttribute('data-mode')===gm?'true':'false');});
+  $('net-btn').hidden=!netOK();
+  $('p2box').hidden=!hot;$('botbox').hidden=hot;$('netbox').hidden=gm!=='net';
+  $('bot-note').textContent=gm==='net'?'optional, up to 2':'pick one or more';
   var row=$('p2row'),cur=secondId();row.textContent='';
   profiles().filter(function(x){return x.id!==selId();}).concat([{id:'guest',n:'Guest'}]).forEach(function(p){
     var b=el('button','',p.n);b.type='button';b.setAttribute('data-act','p2');b.setAttribute('data-id',p.id);b.setAttribute('aria-pressed',p.id===cur?'true':'false');row.append(b);});
@@ -3096,12 +3338,12 @@ function showProfile(){
   $('pf-delbtn').hidden=!(sel!=='me'||P.name||cur.g||savedGame('me')); // nothing to delete on a blank card
   if(pfMode==='del')$('pdel-t').textContent='Delete '+who.n+'? Their score, '+cur.g+(cur.g===1?' game':' games')+' and any unfinished game are removed for good.';
   $('pf-ok').textContent=pfMode==='ren'?'Save':'Create';
-  $('pf-note').textContent={loading:'Loading your saved profiles\u2026',slow:'Still loading your saved profiles\u2026',ok:'',local:'Saved on this device only for now.',error:'Could not sync. Your latest progress is kept on this device.'}[CLOUD.state];
+  $('pf-note').textContent={loading:'Loading your saved profiles\u2026',slow:'Still loading your saved profiles\u2026',ok:'',local:'Saved on this device only.',error:'Could not sync. Your latest progress is kept on this device.'}[CLOUD.state];
   var live=!!(S&&S.gid&&!S.over&&(S.who||'me')===sel),has=live||!!savedGame(sel),b2=$('su-resume');
   b2.hidden=!has;
   var gm=live?S:savedGame(sel);
   b2.innerHTML=(live?'Back to game':'Resume game')+(gm?'<small class="vs">'+esc(matchup(gm))+'</small>':'');
-  $('su-start').textContent=has?'Start new':P.mode==='pass'?'Start two-player game':'Start as '+who.n;
+  $('su-start').textContent=has?'Start new':gmode()==='pass'?'Start two-player game':gmode()==='net'?'Create online game':'Start as '+who.n;
   $('su-start').classList.toggle('go',!has);
   $('su-start').disabled=pfMode==='new'||pfMode==='del';b2.disabled=pfMode==='del';
 }
@@ -3123,12 +3365,13 @@ function pfSubmit(){
   if(added){var c=$('prow').querySelector('[data-id="'+id+'"]');if(c)c.scrollIntoView({inline:'center',block:'nearest'});}
 }
 function showSetup(){ui.rvTok=(ui.rvTok||0)+1;ui.rvFor=null;$('ov-end').hidden=true;pfMode=null;if(S&&S.gid&&!S.over)P.sel=S.who||'me';showProfile();$('ov-setup').hidden=false;}
-function restoreCover(){if(S.hot&&!S.over){S.seat=need();ui.hinted=true;showCover();}}
+function restoreCover(){if(S.hot&&!S.net&&!S.over){S.seat=need();ui.hinted=true;showCover();}}
 function restore(g){ // put a saved game back on the board
   clearTimeout(aiTimer);S=g;applyName();resetBoard();ui.hinted=true;ui.lmSeen=S.lastMove;checkDone(true);ui.finalSeen=!!S.final;ui.frEv=S.fr?S.fr.ev.seq:0;ui.frLast=(S.fr&&S.fr.last)?S.fr.last.seq:0;restoreCover();
 }
 function matchup(g){ // who is in a game: "Beans vs Ada vs Bram"
   var n=[];
+  if(g.net){return g.players.map(function(q){return q.name;}).join(' vs ')+' \u00B7 Online';}
   g.players.forEach(function(q,i){
     var nm=q.name;
     if(i===0)nm=nameOf(g.who||'me')||'You';
@@ -3179,6 +3422,7 @@ function takeSeat(){ // the next player has the phone: clear everything that bel
 }
 function runAI(){
   clearTimeout(aiTimer);
+  if(S&&S.net){runNet();return;}
   if(S&&S.hot&&!S.over){
     if(ui.cover)return;
     if(need()!==S.seat){ // let the player who just moved see the result, then cover the screen
@@ -3190,10 +3434,12 @@ function runAI(){
   var wait=1250+ui.hold;ui.hold=0;
   aiTimer=setTimeout(function(){var pl=S.log[S.log.length-1];aiStep();ui.sel=null;announce(pl);save();runAI();},wait);
 }
-function afterHuman(){ui.sel=null;ui.focus=null;ui.frSel=null;save();runAI();}
+function afterHuman(){ui.sel=null;ui.focus=null;ui.frSel=null;save();netMine();runAI();}
 function resetBoard(){ui.frSel=null;ui.frKey='';ui.frEv=(S&&S.fr)?S.fr.ev.seq:0;ui.frLast=(S&&S.fr&&S.fr.last)?S.fr.last.seq:0;ui.cover=false;$('pass').hidden=true;tunClear();ui.tunId=0;ui.tunFinal=null;ui.doneSet={};ui.lmSeen=null;ui.hinted=false;ui.finalSeen=false;ui.sel=null;ui.focus=null;ui.tixOn=false;ui.busy=false;ui.hold=0;ui.endAt=0;mapOwn={};pickSel={};syncMap(true);ML.select(null);ML.tickets(false);}
 function startGame(){
-  var bots=P.bots.slice(),hot=P.mode==='pass';
+  if(gmode()==='net'){netCreate();return;}
+  netOff();
+  var bots=P.bots.slice(),hot=gmode()==='pass';
   clearTimeout(aiTimer);
   if(hot)newGame(1,false,2);else newGame(bots.length,false,undefined,['You'].concat(bots.map(function(n){return PNAME[n];})),P.diff||'normal');
   S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=selId();
@@ -3224,6 +3470,12 @@ function onClick(e){
   if(a==='p2'){P.p2=b.getAttribute('data-id');lsWrite();showMode();return;}
   if(a==='passgo'){takeSeat();return;}
   if(a==='logtoggle'){ui.logOpen=ui.logOpen===false;render();return;}
+  if(a==='netjoin'){netJoin($('net-code').value);return;}
+  if(a==='netseat'){netJoin(NET.jc,+b.getAttribute('data-seat'));return;}
+  if(a==='netshare'){netShare(false);return;}
+  if(a==='invclose'){$('ov-invite').hidden=true;return;}
+  if(a==='netnudge'){netShare(true);return;}
+  if(a==='nettest'){netTest();return;}
   if(a==='twophone'){$('ov-link').hidden=false;linkWrite();linkShow();return;}
   if(a==='linkclose'){$('ov-link').hidden=true;return;}
   if(a==='linkcheck'){linkWrite();return;}
@@ -3256,7 +3508,7 @@ function onClick(e){
   if(a==='frdeliver'){if(ui.frSel!=null&&doDeliver(ui.frSel)){var dl=S.fr.last;ui.hold+=1800;toast('Delivered '+GN[dl.g]+' to '+esc(dl.m)+': <b>+'+dl.pts+'</b> for '+dl.tr+' train'+(dl.tr===1?'':'s')+(dl.bonus?' and the variety bonus':''),3200);afterHuman();}return;}
   if(a==='face'){if(doDrawFace(+b.getAttribute('data-i')))afterHuman();return;}
   if(a==='deck'){if(doDrawDeck()!==null)afterHuman();return;}
-  if(a==='tickets'){if(doDrawTickets()){pickSel={};render();save();}return;}
+  if(a==='tickets'){if(doDrawTickets()){pickSel={};render();save();netMine();}return;}
   if(a==='claim'){var o=curOpts[+b.getAttribute('data-i')],cr=ui.sel;if(o&&o.rid!==undefined){cr=o.rid;o=o.o;}if(o&&doClaim(cr,o))afterHuman();return;}
   if(a==='pass'){if(!hasAction(cur())){doPass();afterHuman();}return;}
 }
@@ -3275,14 +3527,22 @@ function boot(data){
   lsRead();
   $('pnew').addEventListener('submit',function(e){e.preventDefault();pfSubmit();});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)cloudRetry();});
-  $('seg-opp').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var n=+b.getAttribute('data-bot'),k=P.bots.indexOf(n);
-    if(k<0)P.bots.push(n);else if(P.bots.length>1)P.bots.splice(k,1);P.bots.sort();lsWrite();showBots();});
+  $('seg-opp').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var n=+b.getAttribute('data-bot'),net=gmode()==='net',arr=net?P.nbots:P.bots,k=arr.indexOf(n);
+    if(k<0){if(net&&arr.length>=2){toast('Online games take up to 2 bots.',2200);return;}arr.push(n);}else if(net||arr.length>1)arr.splice(k,1);arr.sort();lsWrite();showBots();});
   $('seg-diff').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;P.diff=b.getAttribute('data-diff');lsWrite();showDiff();});
   showBots();
+  $('net-code').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();netJoin($('net-code').value);}});
+  $('net-code').addEventListener('input',function(){this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'');});
   $('seg-mode').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!b.hasAttribute('data-mode'))return;P.mode=b.getAttribute('data-mode');lsWrite();showProfile();});
   if(data&&data.S&&data.S.players&&data.S.ver===MAPVER){S=data.S;mapOwn={};syncMap(true);ui.hinted=true;ui.lmSeen=S.lastMove;checkDone(true);ui.finalSeen=!!S.final;ui.frEv=S.fr?S.fr.ev.seq:0;ui.frLast=(S.fr&&S.fr.last)?S.fr.last.seq:0;$('ov-setup').hidden=true;render();runAI();}
   else{newGame(1,false);resetBoard();render();$('pickpanel').hidden=true;showSetup();}
   cloudLoad();
+  var jq=/[?&]join=([A-Za-z0-9]+)/.exec(location.search);
+  if(jq){ // an invite link: open the Online tab with the code filled in
+    try{history.replaceState(null,'',location.pathname);}catch(e){}
+    if(netOK()){P.mode='net';lsWrite();showProfile();$('net-code').value=jq[1].toUpperCase();netMsg('Pick who is playing above, then tap Join game.');}
+    else toast('Online play is not set up in this copy of the game.',4200);
+  }
 }
 (DBG?window:{}).__iron={FRB:FRB,frDist:frDist,frBase:frBase,HOMES:HOMES,MARKETS:MARKETS,GOODS:GOODS,doDeliver:doDeliver,frCan:frCan,frRound:frRound,SMART:SMART,simNames:function(names,diff){newGame(names.length-1,true,undefined,names,diff);var g=0;while(!S.over&&g++<3000)aiStep();return S;},STYLES:STYLES,tunnelResolve:tunnelResolve,sim:sim,newGame:newGame,aiStep:aiStep,state:function(){return S;},TICKETS:TICKETS,ROUTES:ROUTES,C:C,CITY_IDS:CITY_IDS,RID:RID,TRAINS:TRAINS,cardTotal:cardTotal,longestTrail:longestTrail,
   ui:ui,render:render,planFor:planFor,payOptions:payOptions,canClaim:canClaim,doClaim:doClaim,claimBlock:claimBlock,dijkstra:dijkstra,connected:connected,
@@ -3352,7 +3612,7 @@ function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
   return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30'; // change this each time you upload a new version
+var BUILD='2026.12.30.2'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;

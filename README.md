@@ -12,7 +12,11 @@ Play it: open the site on your phone and use Share, then Add to Home Screen.
 ## Adding a map
 See `MAPS.md`.
 
+## Online play
+Two phones can play one game. See `ONLINE.md` for the one-time setup.
+
 ## Files
 - `index.html`: the game
+- `fb-config.js`: the online-play database address (empty until you set it up)
 - `maps/`: one file per map
 - `*.webp`, `*.png`, `*.svg`: art
