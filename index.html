@@ -420,6 +420,20 @@ table.res tr.tot td{font-family:var(--display);font-size:19px;font-weight:700}
   <p class="tl">You can pick your tickets now. The game waits for them.</p>
 </div></div>
 
+<div class="ov" id="ov-leave" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lv-h">
+  <h2 id="lv-h">Leave this game?</h2>
+  <p id="lv-p"></p>
+  <div class="mrow"><button class="btn go" data-act="netpause">Pause</button><button class="btn" data-act="netresign">Resign</button></div>
+  <button class="plink" data-act="netstay">Keep playing</button>
+</div></div>
+
+<div class="ov" id="ov-left" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lf-h">
+  <h2 id="lf-h"></h2>
+  <p id="lf-p"></p>
+  <div class="mrow"><button class="btn go" data-act="netbot">Bot takes over</button><button class="btn" data-act="netend">End game</button></div>
+  <button class="plink" data-act="netlater">Not now</button>
+</div></div>
+
 <div class="pass" id="pass" role="dialog" aria-modal="true" aria-labelledby="pass-name" hidden>
   <p class="tl">Pass the phone to</p><h2 id="pass-name"></h2><p id="pass-news"></p>
   <button class="btn go" id="pass-go" data-act="passgo"></button>
@@ -640,7 +654,9 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .seg .bst{font-size:11px;font-weight:500;color:var(--muted);line-height:1.15;text-align:center;margin-top:-2px}
 .seg.mode button{font-size:14px;line-height:1.15}
 #ov-link{z-index:60}
-#ov-invite{z-index:60}
+#ov-invite,#ov-leave,#ov-left{z-index:60}
+.pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa0a6;vertical-align:1px}.pdot.on{background:#2fa84f}
+.nstat.dim{opacity:.78}
 .sheet p.bigcode{font:700 34px/1.1 var(--display,inherit);letter-spacing:.3em;text-align:center;margin:10px 0 14px;padding-left:.3em}
 #netbox{margin:10px 0}
 .netjoin{display:flex;gap:8px;margin:8px 0}
@@ -2996,7 +3012,7 @@ function cloudLoad(){
    s = the whole game as text, h = a tiny header (version, who wrote it, player names, map).
    Only the phone whose turn it is writes. The other phone checks the header every few seconds
    and loads the new game when the version goes up. Bots are played by whichever person moved last. */
-var NET={on:false,code:'',seat:0,who:'me',v:0,sig:'',busy:false,pend:null,err:0,seenAt:0,names:['',''],timer:0,jc:''};
+var NET={on:false,code:'',seat:0,who:'me',v:0,sig:'',busy:false,pend:null,err:0,seenAt:0,names:['',''],timer:0,jc:'',beat:0,seen:[0,0],left:null,lbl:'',lsh:false,kicked:false};
 var NET_SV=1,NET_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',NET_LEN=5; // NET_SV: bump it when the saved game changes shape, so old and new copies refuse to mix
 function netOK(){return !!(window.GR_FB&&window.GR_FB.url&&window.fetch);}
 function netMs(){return (DBG&&window.__GR_POLL)||2800;}
@@ -3021,7 +3037,7 @@ function netName(){var n=nameOf(selId());return String(n||'').trim();}
 function netSig(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||k==='nv'))?undefined:v;});} // to compare two games
 function netBody(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'))?undefined:v;});} // what is sent: the game and its version number together // what is shared: everything except this phone's own seat and profile
 function ntr(){if(DBG){(window.__nlog=window.__nlog||[]).push([Date.now()%100000].concat([].slice.call(arguments)));}}
-function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];}
+function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];NET.beat=0;NET.seen=[0,0];NET.left=null;NET.lbl='';NET.lsh=false;NET.kicked=false;}
 function netOff(){clearTimeout(NET.timer);NET.on=false;NET.code='';NET.pend=null;NET.busy=false;}
 function netEnter(){applyName();resetBoard();pickSel={};$('ov-setup').hidden=true;ML.home();render();save();runAI();}
 function netCreate(){
@@ -3038,7 +3054,7 @@ function netCreate(){
       newGame(bots.length+1,false,2,[nm,'Player 2'].concat(bots.map(function(b){return PNAME[b];})),P.diff||'normal');
       S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=selId();S.hot=true;S.seat=0;S.net={code:code};S.drv=0;S.nv=1;
       var sig=netSig(),body=netBody();
-      return netReq('PUT',code,{h:{v:1,t:Date.now(),w:0,n0:nm,n1:'',m:MAP.id,ver:MAPVER,sv:NET_SV,b:BUILD},s:body}).then(function(){
+      return netReq('PUT',code,{h:{v:1,t:Date.now(),w:0,p0:Date.now(),n0:nm,n1:'',m:MAP.id,ver:MAPVER,sv:NET_SV,b:BUILD},s:body}).then(function(){
         netReset(code,0,S.who,1);NET.sig=sig;NET.names=[nm,''];
         try{localStorage.setItem('gr.net.'+code,JSON.stringify({seat:0}));}catch(e){}
         netMsg('');netEnter();netSched();$('iv-code').textContent=code;$('ov-invite').hidden=false;
@@ -3059,6 +3075,7 @@ function netJoin(raw,asSeat){
       if(window.GR_MAPS&&window.GR_MAPS[h.m]){try{localStorage.setItem('gr_map',h.m);}catch(e){}location.href=location.pathname+'?map='+encodeURIComponent(h.m)+'&join='+code;return;}
       netMsg('That game uses a map this copy does not have.');return;}
     if(h.ver!==MAPVER){netMsg('That game was made with a different version. Refresh this page, and ask them to refresh theirs.');return;}
+    if(h.end){netMsg('That game has ended.');return;}
     var rec=null;try{rec=JSON.parse(localStorage.getItem('gr.net.'+code)||'null');}catch(e){}
     var seat=asSeat,claim=null;
     if(seat==null&&rec&&(rec.seat===0||rec.seat===1))seat=rec.seat;
@@ -3070,8 +3087,10 @@ function netJoin(raw,asSeat){
         $('net-msg').textContent='Both seats are taken. Which player are you?';w.hidden=false;return;}
     }
     function go(){
+      if(claim&&h.left!=null){netMsg('The player who made that game has left it.');return;}
+      if(h.left===seat){netMsg('You left that game, so you cannot rejoin it.');return;}
       netReset(code,seat,selId(),0);NET.names=[String(h.n0||''),String(claim||h.n1||'')];
-      if(!netLoad(room.s,h.v||0)){netOff();netMsg('That game could not be read.');return;}
+      if(!netLoad(room.s,h.v||0)){var kk=NET.kicked;netOff();netMsg(kk?'A bot has taken your seat in that game, so you cannot rejoin it.':'That game could not be read.');return;}
       try{localStorage.setItem('gr.net.'+code,JSON.stringify({seat:seat}));}catch(e){}
       netMsg('');netEnter();netSched();
     }
@@ -3080,7 +3099,9 @@ function netJoin(raw,asSeat){
 }
 function netLoad(raw,v){ // put a game that came from the room into S, as this phone's seat
   var g;try{g=JSON.parse(raw);}catch(e){return false;}
+  NET.kicked=false;
   if(!g||!g.players||g.ver!==MAPVER||!g.net)return false;
+  if(g.players[NET.seat]&&g.players[NET.seat].ai){NET.kicked=true;return false;}
   v=Math.max(+g.nv||0,v||0);g.hot=true;g.seat=NET.seat;g.who=NET.who;g.nv=v;
   clearTimeout(aiTimer);S=g;NET.v=v;NET.seenAt=Date.now();ntr('load',v,g.tc);
   applyName();NET.sig=netSig();return true;
@@ -3091,7 +3112,7 @@ function netAttach(){ // a saved online game was reopened: catch up with the roo
   ui.busy=true;render();
   netReq('GET',code).then(function(room){
     if(!room||!room.h||typeof room.s!=='string'){netOff();ui.busy=false;render();toast('This online game is no longer on the server. Playing on from your saved copy.',4200);return;}
-    NET.names=[String(room.h.n0||''),String(room.h.n1||'')];
+    NET.names=[String(room.h.n0||''),String(room.h.n1||'')];netPresence(room.h);if(!NET.on)return;
     if((room.h.v||0)>NET.v){netTake(room.s,room.h.v,true);return;}
     applyName();var rs='';try{var rg=JSON.parse(room.s);delete rg.nv;rs=JSON.stringify(rg);}catch(e){}
     NET.sig=netSig();if(NET.sig!==rs){NET.sig='';netPush();} // this phone is ahead: send what it has
@@ -3101,7 +3122,7 @@ function netAttach(){ // a saved online game was reopened: catch up with the roo
 function netTake(raw,v,quiet){ // the other phone moved: load the new game
   if(!quiet){var nv0=0;try{nv0=+JSON.parse(raw).nv||0;}catch(e){}if(Math.max(nv0,0)<=NET.v)return;}
   var prev=S&&S.log&&S.log.length?S.log[S.log.length-1]:null,wasOver=S&&S.over;
-  if(!netLoad(raw,v)){ui.busy=false;return;}
+  if(!netLoad(raw,v)){ui.busy=false;if(NET.kicked)netEnd('The other player let a bot take your seat, so you are out of that game.');return;}
   tunClear();ui.tunId=0;ui.sel=null;ui.focus=null;ui.frSel=null;ui.busy=false;ui.lmSeen=S.lastMove;
   if(quiet){resetBoard();}else if(!wasOver)netNews(prev);
   render();runAI();
@@ -3135,6 +3156,8 @@ function netTick(){
     NET.err=0;if(NET.busy||!NET.on)return;
     if(!h)return;
     netNames(h);
+    if(netPresence(h))return;
+    netBeat();
     if((h.v||0)<NET.v&&NET.pend===null){ntr('heal',h.v,NET.v);NET.v=h.v||0;NET.sig='';NET.pend=true;netFlush();return;} // the room fell behind this phone (an old write landed late): send this phone's game again
     if((h.v||0)>NET.v)return netReq('GET',NET.code+'/s').then(function(raw){if(NET.busy||typeof raw!=='string')return;netTake(raw,h.v);});
     netBots();
@@ -3158,7 +3181,7 @@ function netFlush(){
     if(rv!==null&&rv>NET.v){ntr('conflict',rv,NET.v);NET.busy=false;netConflict();return;}
     if(netSig()===NET.sig)return; // nothing new to send
     var nv=NET.v+1,pv=S.nv;S.nv=nv;var sig=netSig(),body=netBody();S.nv=pv;ntr('push',nv,S.tc,rv);
-    return netReq('PUT',NET.code+'/s',body).then(function(){return netReq('PATCH',NET.code+'/h',{v:nv,t:Date.now(),w:NET.seat});}).then(function(){
+    return netReq('PUT',NET.code+'/s',body).then(function(){NET.beat=Date.now();return netReq('PATCH',NET.code+'/h',netHdr(nv));}).then(function(){
       NET.v=nv;S.nv=nv;NET.sig=sig;NET.seenAt=Date.now();var bad=NET.err>1;NET.err=0;if(bad)render();if(NET.pend!==null&&netSig()===NET.sig)NET.pend=null;});
   }).catch(function(){NET.err++;NET.pend=true;if(NET.err===2)render();setTimeout(function(){if(NET.on)netFlush();},Math.min(30000,2000*NET.err));}
   ).then(function(){NET.busy=false;if(NET.pend!==null&&NET.err===0)netFlush();netSched();});
@@ -3172,6 +3195,7 @@ function netConflict(){ // the other phone wrote first: theirs stands
 }
 function netMine(){if(S&&S.net){S.drv=S.seat;netPush();}} // called after this person's own move
 function runNet(){
+  netBeat();netLeftCheck();
   if(!NET.on||NET.code!==S.net.code){if(S.over){ui.busy=false;render();save();return;}netAttach();return;}
   if(S.over){ui.busy=false;ui.hold=0;render();save();netSched();return;}
   var who=need(),pl=S.players[who];
@@ -3185,11 +3209,77 @@ function runNet(){
 }
 function netStatusHTML(){
   if(!S||!S.net)return '';
-  var h='',w=need();
+  var h='',w=need(),o=1-S.seat,op=S.players[o];
   if(!NET.names[1])h+='<div class="nstat">Game code <b class="ncode">'+esc(S.net.code)+'</b>. Waiting for the other player to join. <button type="button" class="plink" data-act="netshare">Share invite</button></div>';
-  else if(!S.over&&w!==S.seat&&!S.players[w].ai)h+='<div class="nstat">Waiting for '+esc(S.players[w].name)+'\u2026 <button type="button" class="plink" data-act="netnudge">Nudge</button></div>';
+  else if(!S.over&&op&&!op.ai){
+    var ago=netAgo(NET.seen[o]),dot='<span class="pdot '+(ago==='here now'?'on':'off')+'"></span>';
+    if(NET.left!=null&&NET.left!==S.seat)h+='<div class="nstat warn">'+esc(op.name)+' left the game. <button type="button" class="plink" data-act="netleft">Choose what happens</button></div>';
+    else if(w===o)h+='<div class="nstat">'+dot+'Waiting for '+esc(op.name)+(ago?' \u00b7 '+ago:'')+'. <button type="button" class="plink" data-act="netnudge">Nudge</button>'+(netGone(o)?' <button type="button" class="plink" data-act="netbotask">Let a bot take over</button>':'')+'</div>';
+    else if(ago)h+='<div class="nstat dim">'+dot+esc(op.name)+' \u00b7 '+ago+'</div>';
+  }
   if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
   return h;
+}
+function netHdr(nv){var o={v:nv,t:Date.now(),w:NET.seat};o['p'+NET.seat]=Date.now();return o;}
+function netAgo(ts){
+  if(!ts)return '';
+  var d=Math.max(0,Date.now()-ts);
+  if(d<75000)return 'here now';
+  if(d<3600000)return 'last here '+Math.max(1,Math.round(d/60000))+' min ago';
+  if(d<86400000)return 'last here '+Math.round(d/3600000)+' h ago';
+  var n=Math.round(d/86400000);return 'last here '+n+(n===1?' day ago':' days ago');
+}
+function netGone(o){return !!NET.seen[o]&&Date.now()-NET.seen[o]>86400000;}
+function netBeat(){ // say "I'm here" every so often, only while the game is on screen
+  if(!NET.on||document.hidden||!$('ov-setup').hidden||!S||S.over)return;
+  if(Date.now()-NET.beat<25000)return;
+  NET.beat=Date.now();var o={};o['p'+NET.seat]=Date.now();
+  netReq('PATCH',NET.code+'/h',o).catch(function(){NET.beat=0;});
+}
+function netPresence(h){ // read the other player's last-seen time and whether someone left; true = the game was ended
+  if(h.end&&S&&S.net&&!S.over){netEnd('The other player ended the game.');return true;}
+  NET.seen=[+h.p0||0,+h.p1||0];NET.left=(h.left===0||h.left===1)?h.left:null;
+  var key=netAgo(NET.seen[1-NET.seat])+'|'+NET.left;
+  if(key!==NET.lbl){NET.lbl=key;if(S&&S.net&&NET.names[1]&&!S.over)render();}
+  netLeftCheck();
+  return false;
+}
+function netLeftCheck(){ // the other player resigned: offer the choice once
+  if(!NET.on||!S||!S.net||S.over||NET.left==null||NET.left===S.seat||NET.lsh)return;
+  if(S.players[NET.left].ai||!$('ov-setup').hidden)return;
+  NET.lsh=true;netGoneSheet('left');
+}
+function netGoneSheet(kind){
+  var o=1-S.seat,n=esc(S.players[o].name);
+  $('lf-h').textContent=kind==='left'?S.players[o].name+' left the game':S.players[o].name+' has been away a while';
+  $('lf-p').textContent=kind==='left'?'A bot can play their seat so you can finish the game, or you can end it.':'A bot can play their seat so the game keeps moving. If they come back, they will be out of this game.';
+  $('ov-left').hidden=false;
+}
+function netLeave(){ // New game / Menu tapped during a live online game
+  var o=S.players[1-S.seat];
+  $('lv-p').textContent='Pause keeps the game saved so you can carry on later. Resign leaves for good'+(o&&!o.ai&&NET.names[1]?': '+o.name+' can finish with a bot in your seat.':'.');
+  $('ov-leave').hidden=false;
+}
+function netPause(){$('ov-leave').hidden=true;showSetup();}
+function netResign(){
+  var code=NET.code,seat=NET.seat;
+  if(!NET.names[1]){$('ov-leave').hidden=true;netEnd('You left the game.',true);return;}
+  netReq('PATCH',code+'/h',{left:seat,lt:Date.now()}).then(function(){$('ov-leave').hidden=true;netEnd('You left the game.');}).catch(function(e){toast(esc(netWhy(e)),4200);});
+}
+function netBotFor(seat){ // a bot plays this seat from now on
+  var p=S.players[seat];if(!p||p.ai)return;
+  p.ai=true;p.dl=p.dl||S.diff||'normal';
+  if(S.tunnel&&S.tunnel.pid===seat)tunnelResolve(!!S.tunnel.can);
+  if(S.pending&&S.pending.pid===seat){var init=!!S.pending.initial,lv=lvlOf(p);doKeep(lv?smartKeep(p,S.pending.cards,S.pending.min,init,lv):aiChooseKeep(p,S.pending.cards,S.pending.min,init));}
+  S.drv=S.seat;L(p.name+' is out. A bot plays on.');
+  ui.sel=null;ui.busy=false;save();netPush();render();runAI();
+}
+function netEnd(msg,tell){ // leave this online game and clear it from this phone
+  var code=NET.code;
+  if(tell&&code)netReq('PATCH',code+'/h',{end:1}).catch(function(){});
+  try{localStorage.removeItem('gr.net.'+code);}catch(e){}
+  $('ov-leave').hidden=true;$('ov-left').hidden=true;
+  netOff();dropGame();save();showSetup();if(msg)toast(esc(msg),4200);
 }
 function netShare(nudge){
   var code=(S&&S.net&&S.net.code)||NET.code;if(!code)return;
@@ -3465,6 +3555,7 @@ function onClick(e){
   if(a==='reccopy-all'){recCopy(true);return;}
   if(a==='maplock'){mapLock=!mapLock;try{localStorage.setItem('gr_lock',mapLock?'1':'0');}catch(e){}syncLock();toast(mapLock?'Map locked: it will stay where you put it.':'Map unlocked: it follows the action.',1800);return;}
   if(a==='rvskip'){if(ui.rvSkip)ui.rvSkip();return;}
+  if(a==='newgame'&&S&&S.net&&NET.on&&!S.over){netLeave();return;}
   if(a==='newgame'||a==='again'){showSetup();return;}
   if(a==='resume'){resumeGame();return;}
   if(a==='p2'){P.p2=b.getAttribute('data-id');lsWrite();showMode();return;}
@@ -3474,6 +3565,14 @@ function onClick(e){
   if(a==='netseat'){netJoin(NET.jc,+b.getAttribute('data-seat'));return;}
   if(a==='netshare'){netShare(false);return;}
   if(a==='invclose'){$('ov-invite').hidden=true;return;}
+  if(a==='netpause'){netPause();return;}
+  if(a==='netresign'){netResign();return;}
+  if(a==='netstay'){$('ov-leave').hidden=true;return;}
+  if(a==='netleft'){netGoneSheet('left');return;}
+  if(a==='netbotask'){netGoneSheet('away');return;}
+  if(a==='netbot'){$('ov-left').hidden=true;netBotFor(1-S.seat);return;}
+  if(a==='netend'){netEnd('Game ended.',true);return;}
+  if(a==='netlater'){$('ov-left').hidden=true;return;}
   if(a==='netnudge'){netShare(true);return;}
   if(a==='nettest'){netTest();return;}
   if(a==='twophone'){$('ov-link').hidden=false;linkWrite();linkShow();return;}
@@ -3612,7 +3711,7 @@ function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
   return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.2'; // change this each time you upload a new version
+var BUILD='2026.12.30.3'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;
