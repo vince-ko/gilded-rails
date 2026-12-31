@@ -656,9 +656,9 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .seg.mode button{font-size:14px;line-height:1.15}
 #ov-link{z-index:60}
 #ov-invite,#ov-leave,#ov-left{z-index:60}
-.btag{font:600 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.6;text-align:center;margin:3px 0 0}
+.btag{font:600 8px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.45;text-align:left;margin:-3px 0 2px 4px}
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa0a6;vertical-align:1px}.pdot.on{background:#2fa84f}
-.nstat.dim{opacity:.78}
+.who .pdot{margin:0 0 1px 5px;width:7px;height:7px}.pdot.off{background:#d6453d}
 .sheet p.bigcode{font:700 34px/1.1 var(--display,inherit);letter-spacing:.3em;text-align:center;margin:10px 0 14px;padding-left:.3em}
 #netbox{margin:10px 0}
 .netjoin{display:flex;gap:8px;margin:8px 0}
@@ -2689,7 +2689,7 @@ function render(){
   $('players').className='players'+(S.players.length>2?' many':'')+(S.players.length===3?' p3':'');
   $('players').innerHTML=S.players.map(function(p,i){
     var on=(S.turn===i&&!S.over&&S.phase==='play'),counts='<span class="cts">'+ico('train',p.trains,'trains')+ico('card',cardTotal(p),'cards')+ico('tix',p.tickets.length,'tickets')+(S.fr?ico('ctr',(p.fr&&p.fr.n)||0,'freight contracts completed'):'')+'</span>';
-    return '<div class="pchip'+(S.fr?' fr':'')+(on?' on':'')+'" style="--pc:'+pcol(i)+'"'+(on?' aria-current="true"':'')+'><span class="sym" style="background:'+pcol(i)+'">'+PSYM[i]+'</span><span class="nm"><span class="who">'+esc(p.name)+'</span><span class="sc">'+p.score+'</span></span><span class="st">'+counts+'</span></div>';
+    return '<div class="pchip'+(S.fr?' fr':'')+(on?' on':'')+'" style="--pc:'+pcol(i)+'"'+(on?' aria-current="true"':'')+'><span class="sym" style="background:'+pcol(i)+'">'+PSYM[i]+'</span><span class="nm"><span class="who">'+esc(p.name)+netDot(i)+'</span><span class="sc">'+p.score+'</span></span><span class="st">'+counts+'</span></div>';
   }).join('');
   var p0=S.players[me()],isMe=!S.allAI;
   var st='';
@@ -3214,13 +3214,17 @@ function netStatusHTML(){
   var h='',w=need(),o=1-S.seat,op=S.players[o];
   if(!NET.names[1])h+='<div class="nstat">Game code <b class="ncode">'+esc(S.net.code)+'</b>. Waiting for the other player to join. <button type="button" class="plink" data-act="netshare">Share invite</button></div>';
   else if(!S.over&&op&&!op.ai){
-    var ago=netAgo(NET.seen[o]),dot='<span class="pdot '+(ago==='here now'?'on':'off')+'"></span>';
     if(NET.left!=null&&NET.left!==S.seat)h+='<div class="nstat warn">'+esc(op.name)+' left the game. <button type="button" class="plink" data-act="netleft">Choose what happens</button></div>';
-    else if(w===o)h+='<div class="nstat">'+dot+'Waiting for '+esc(op.name)+(ago?' \u00b7 '+ago:'')+'. <button type="button" class="plink" data-act="netnudge">Nudge</button>'+(netGone(o)?' <button type="button" class="plink" data-act="netbotask">Let a bot take over</button>':'')+'</div>';
-    else if(ago)h+='<div class="nstat dim">'+dot+esc(op.name)+' \u00b7 '+ago+'</div>';
+    else if(w===o)h+='<div class="nstat">Waiting for '+esc(op.name)+'. <button type="button" class="plink" data-act="netnudge">Nudge</button>'+(netGone(o)?' <button type="button" class="plink" data-act="netbotask">Let a bot take over</button>':'')+'</div>';
   }
   if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
   return h;
+}
+function netDot(i){ // green dot beside the other player's name when they are here, red when they are not
+  if(!S||!S.net||!NET.on||i===S.seat||i>1||!NET.names[1]||S.over)return '';
+  var p=S.players[i];if(!p||p.ai||!NET.seen[i])return '';
+  var ago=netAgo(NET.seen[i]),on=ago==='here now';
+  return '<span class="pdot '+(on?'on':'off')+'" role="img" aria-label="'+(on?'here now':ago)+'" title="'+ago+'"></span>';
 }
 function netHdr(nv){var o={v:nv,t:Date.now(),w:NET.seat};o['p'+NET.seat]=Date.now();return o;}
 function netAgo(ts){
@@ -3713,7 +3717,7 @@ function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
   return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.4'; // change this each time you upload a new version
+var BUILD='2026.12.30.5'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;
