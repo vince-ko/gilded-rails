@@ -749,6 +749,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .fc1 strong{font:700 18px/1 var(--serif);margin-left:2px}
 .fc1 .rs{font:700 10.5px var(--body);color:#fff;background:var(--signal);border-radius:8px;padding:2px 6px}
 .fc1 .xp{display:inline-flex;align-items:center;gap:3px;font:700 10.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}.fc1 .xp.lo{color:#c0392b}
+.fc1 .ar{display:inline-flex;align-items:center}.fc1 .ar.up{color:#1f9444}.fc1 .ar.dn{color:#c0392b}
+.fc1 .tn{display:inline-flex;align-items:center;gap:3px;font:700 10.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}.fc1 .tn.no{color:#c0392b}
 .fc1 .dl{font:700 10px var(--body);letter-spacing:.04em;text-transform:uppercase;color:#1b1f24;background:#e9b64a;border-radius:3px;padding:3px 6px}
 .fc1.go{box-shadow:0 0 0 2px color-mix(in srgb,#e9b64a 55%,transparent),0 0 10px rgba(233,182,74,.6),inset 0 0 0 2px var(--panel),inset 0 0 0 2.6px color-mix(in srgb,var(--gd) 45%,transparent)}
 .fc1.sel{outline:2px solid var(--signal);outline-offset:2px}
@@ -1997,8 +1999,9 @@ var GOODS=FRP?FRP.goods:[],GN=FRP?FRP.names:{},HOMES=FRP?FRP.homes:{},MARKETS=FR
 var NORTHM=FRP?FRP.sideA:[]; // markets on side 0 of the map; every other market is side 1
 function frSide(m){return NORTHM.indexOf(m)>=0?0:1;}
 var FRC=FRP?FRP.cfg:{},FR_EVERY=FRC.FR_EVERY,FR_CAP=FRC.FR_CAP,FR_BONUS=FRC.FR_BONUS,FR_BONUS_N=FRC.FR_BONUS_N,FR_DECK=FRC.FR_DECK,FR_MOVES=FRC.FR_MOVES,FR_START=FRC.FR_START,FR_STEP=FRC.FR_STEP,FR_SHIFT1=FRC.FR_SHIFT1,FR_MINSTAY=FRC.FR_MINSTAY,FR_TPP=FRC.FR_TPP;
+var FR_SLOTS=(FRC&&FRC.FR_SLOTS)||4,FR_PENMAX=(FRC&&FRC.FR_PENMAX)||3;
 var FR_EXP=(FRC&&FRC.FR_EXP)||10; // rounds a contract stays on offer before it is swapped
-function frFix(F){if(!F.act){F.act=GOODS.slice();F.order=GOODS.slice();}if(!F.mv)F.mv={};return F;}
+function frFix(F){if(!F.act){F.act=GOODS.slice();F.order=GOODS.slice();}if(!F.mv)F.mv={};while(F.up&&F.up.length<FR_SLOTS)F.up.push(null);return F;}
 var FRD={};
 function frDist(h,m){var k=h+'|'+m;if(FRD[k]===undefined){var sp=dijkstra(h,m,function(r){return r.len;});FRD[k]=sp?sp.cost:0;}return FRD[k];}
 function frBase(g,m){var t=0,n=0;HOMES[g].forEach(function(h){if(h!==m){t+=frDist(h,m);n++;}});var avg=n?t/n:6;return Math.max(FRB[0],Math.min(FRB[1],Math.round(avg*FRB[2])+FRB[3]))+(frSide(m)===0?FR_NB:0);}
@@ -2010,8 +2013,8 @@ function frInit(){
   var nn=shuffle(all.filter(function(c){return frSide(c.m)===0;})),ss=shuffle(all.filter(function(c){return frSide(c.m)===1;}));
   var F={round:1,shiftAt:FR_SHIFT1,act:[],order:shuffle(GOODS.slice()),src:{},next:null,deck:shuffle(nn.slice(0,FR_DECK/2).concat(ss.slice(0,FR_DECK/2))),disc:[],up:[],last:null,ev:{seq:0,txt:''}};
   GOODS.forEach(function(g){F.src[g]=HOMES[g][0];});
-  for(var i=0;i<2;i++)F.up.push(null);
-  S.fr=F;for(var j=0;j<2;j++)F.up[j]=frDraw(j);
+  for(var i=0;i<FR_SLOTS;i++)F.up.push(null);
+  S.fr=F;for(var j=0;j<FR_SLOTS;j++)F.up[j]=frDraw(j);
 }
 function frDraw(slot,lvl){lvl=lvl||0;
   var F=frFix(S.fr);if(!F.deck.length&&F.disc.length){F.deck=shuffle(F.disc);F.disc=[];F.deck.forEach(function(c){c.r=0;});}
@@ -2026,7 +2029,14 @@ function frDraw(slot,lvl){lvl=lvl||0;
 function frCanDeliver(p,c){var s=S.fr.src[c.g];return !!c&&s!==c.m&&connected(p,s,c.m);}
 function frCan(p,i){var c=S.fr&&S.fr.up[i];return !!c&&S.draws===0&&!S.pending&&!S.tunnel&&!S.over&&p.trains>=frTr(c)&&frCanDeliver(p,c);}
 function frAny(p){return !!S.fr&&S.fr.up.some(function(c,i){return c&&frCan(p,i);});}
-function frPts(c){return c.b+c.r;}
+function frPen(c){ // the price drops when the good's current city is closer to the market than its usual cities
+  var F=S&&S.fr,s=F&&F.src[c.g];if(!s||s===c.m)return 0;
+  var tb=Math.max(FRB[0],Math.min(FRB[1],Math.round(frDist(s,c.m)*FRB[2])+FRB[3]))+(frSide(c.m)===0?FR_NB:0);
+  return Math.max(0,Math.min(FR_PENMAX,c.b-tb));
+}
+function frPts(c){return c.b+c.r-frPen(c);}
+function frArrow(c){var d=c.r-frPen(c);if(!d)return '';var up=d>0;return '<b class="ar '+(up?'up':'dn')+'" title="'+(up?'Price up ':'Price down ')+Math.abs(d)+'"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(up?'M6 10V2M2.5 5.5L6 2l3.5 3.5':'M6 2v8M2.5 6.5L6 10l3.5-3.5')+'"/></svg></b>';}
+function frNote(t){var F=S.fr,e=F.ev;if(e.seq>0&&e.rd===F.round){e.txt+=' '+t;}else F.ev={seq:e.seq+1,kind:'note',txt:t,rd:F.round};}
 function frTr(c){return Math.max(1,Math.ceil(frPts(c)/FR_TPP));} // trains a delivery uses: 1 per 3 points, rounded up
 function frCost(p,c){var s=S.fr.src[c.g];if(s===c.m)return null;var sp=dijkstra(s,c.m,wfFor(p));return sp?sp.cost:null;}
 function doDeliver(i){
@@ -2070,11 +2080,11 @@ function frUnlock(){
   var F=frFix(S.fr);if(F.act.length>=GOODS.length)return;
   var g=F.order[F.act.length];F.act.push(g);F.mv[g]=F.round;
   var slot=F.up.indexOf(null);
-  if(slot<0){var lo=1e9;F.up.forEach(function(c,i){if(c&&frPts(c)<lo){lo=frPts(c);slot=i;}});F.disc.push({g:F.up[slot].g,m:F.up[slot].m,b:F.up[slot].b,r:0});F.up[slot]=null;}
+  if(slot<0){F.ev={seq:F.ev.seq+1,kind:'note',rd:F.round,txt:GN[g]+' freight is now in the deck.'};L(F.ev.txt,null,true);return;}
   // deal a contract for the new good first
   var k=-1,ps;for(ps=0;ps<2&&k<0;ps++)for(var i=F.deck.length-1;i>=0;i--){var dm=F.deck[i].m;if(F.deck[i].g===g&&!F.up.some(function(u,j){return u&&j!==slot&&(u.m===dm||(ps===0&&frSide(u.m)===frSide(dm)));})){k=i;break;}}
   if(k>=0){F.up[slot]=F.deck.splice(k,1)[0];}else F.up[slot]=frDraw(slot);
-  F.ev={seq:F.ev.seq+1,kind:'unlock',g:g,c:F.src[g],txt:'New freight: '+GN[g]+' at '+F.src[g]+'.'};
+  F.ev={seq:F.ev.seq+1,rd:F.round,kind:'unlock',g:g,c:F.src[g],txt:'New freight: '+GN[g]+' at '+F.src[g]+'.'};
   L(F.ev.txt,null,true);
 }
 function frExpire(){
@@ -2084,7 +2094,7 @@ function frExpire(){
     F.up[i]=null;var n=frDraw(i);
     if(!n){F.up[i]=c;return;}
     F.disc.push({g:c.g,m:c.m,b:c.b,r:0});F.up[i]=n;
-    L('Contract expired: '+GN[c.g]+' to '+c.m+'. New: '+GN[n.g]+' to '+n.m+'.',null,true);
+    L('Contract expired: '+GN[c.g]+' to '+c.m+'. New: '+GN[n.g]+' to '+n.m+'.',null,true);frNote('Contract expired: '+GN[c.g]+' to '+c.m+'.');
   });
 }
 function frRound(){
@@ -2111,12 +2121,13 @@ function frPlan(){
   L(F.ev.txt,null,true);
 }
 function frShift(){
-  var F=S.fr,mv=F.next||[];
+  var F=S.fr,mv=F.next||[],pre=F.up.map(function(c){return c?frPts(c):0;});
   mv.forEach(function(m){F.src[m.g]=m.to;F.mv[m.g]=F.round;});
   F.next=null;F.shiftAt+=FR_EVERY;
-  var sh=frShown(F);mv=mv.filter(function(m){return sh[m.g];});
+  var sh=frShown(F),pc=[];mv=mv.filter(function(m){return sh[m.g];});
+  F.up.forEach(function(c,i){if(!c||!pre[i])return;var n=frPts(c);if(n!==pre[i])pc.push(GN[c.g]+' to '+c.m+(n<pre[i]?' price went down ':' price went up ')+pre[i]+' \u2192 '+n);});
   if(!mv.length)return;
-  F.ev={seq:F.ev.seq+1,kind:'shift',moves:mv.map(function(m){return {g:m.g,from:m.from,to:m.to};}),txt:'Sources moved: '+mv.map(function(m){return GN[m.g]+' now at '+m.to;}).join(', ')+'.'};
+  F.ev={seq:F.ev.seq+1,rd:F.round,kind:'shift',moves:mv.map(function(m){return {g:m.g,from:m.from,to:m.to};}),txt:'Sources moved: '+mv.map(function(m){return GN[m.g]+' now at '+m.to;}).join(', ')+'.'+(pc.length?' '+pc.join('; ')+'.':'')};
   L(F.ev.txt,null,true);
 }
 
@@ -2456,7 +2467,7 @@ function routeStatus(r){
   var p0=S.players[me()],o=owner(r.id),res={why:null,opts:[],claimed:o};
   if(o!==null){res.why='Claimed by '+S.players[o].name+'.';return res;}
   if(S.allAI)return res;
-  if(!myTurn()){res.why=S.tunnel?'Finish the tunnel first.':S.pending?'Finish choosing tickets first.':(S.over?'The game is over.':'Wait for your turn.');return res;}
+  if(!myTurn()){res.why=(S.hot&&need()!==S.seat)?'Wait for your turn.':S.tunnel?'Finish the tunnel first.':S.pending?'Finish choosing tickets first.':(S.over?'The game is over.':'Wait for your turn.');return res;}
   if(S.draws!==0){res.why='You already drew a card this turn.';return res;}
   var why=claimBlock(p0,r);if(why){res.why=why;if(p0.trains<r.len)res.short='Not enough trains';return res;}
   res.opts=payOptions(p0,r).slice(0,7);
@@ -2521,7 +2532,7 @@ var FRM={tr:null,tv:'x',mv:0,off:0,last:0,pause:0,w:0,drag:null,still:true,suppr
 function frReduce(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function frChip(c,i,p0,mine){
   var go=frCanDeliver(p0,c)&&p0.trains>=frTr(c),pts=frPts(c),xl=Math.max(1,FR_EXP-(c.a||0));
-  return '<button type="button" class="fc1'+(go?' go':'')+(ui.frSel===i?' sel':'')+'" data-act="frsel" data-i="'+i+'" aria-label="'+GN[c.g]+' to '+esc(c.m)+', '+pts+' points, expires in '+xl+(xl===1?' round':' rounds')+(go?', ready to deliver':'')+'">'+frTag(c.g,20)+'<u>\u203A</u><em>'+esc(c.m)+'</em><strong>'+pts+'</strong>'+(c.r?'<b class="rs">+'+c.r+'</b>':'')+'<b class="xp'+(xl<=2?' lo':'')+'" title="Expires in '+xl+(xl===1?' round':' rounds')+'"><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8"/><path d="M6 3.4V6l1.8 1.1"/></svg>'+xl+'</b>'+(go?'<b class="dl">'+(mine?'Deliver':'Ready')+'</b>':'')+'</button>';
+  return '<button type="button" class="fc1'+(go?' go':'')+(ui.frSel===i?' sel':'')+'" data-act="frsel" data-i="'+i+'" aria-label="'+GN[c.g]+' to '+esc(c.m)+', '+pts+' points, expires in '+xl+(xl===1?' round':' rounds')+(go?', ready to deliver':'')+'">'+frTag(c.g,20)+'<u>\u203A</u><em>'+esc(c.m)+'</em><strong>'+pts+'</strong>'+frArrow(c)+'<b class="xp'+(xl<=2?' lo':'')+'" title="Expires in '+xl+(xl===1?' round':' rounds')+'"><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8"/><path d="M6 3.4V6l1.8 1.1"/></svg>'+xl+'</b><b class="tn'+(p0.trains<frTr(c)?' no':'')+'" title="Uses '+frTr(c)+(frTr(c)===1?' train':' trains')+'"><svg viewBox="0 0 14 12" width="13" height="11" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="9" height="6" rx="1"/><rect x="10" y="4" width="3" height="4"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/></svg>'+frTr(c)+'</b>'+(go?'<b class="dl">'+(mine?'Deliver':'Ready')+'</b>':'')+'</button>';
 }
 function frMeasure(){
   FRM.tv='x';
@@ -3146,12 +3157,31 @@ function netAttach(){ // a saved online game was reopened: catch up with the roo
 }
 function netTake(raw,v,quiet){ // the other phone moved: load the new game
   if(!quiet){var nv0=0;try{nv0=+JSON.parse(raw).nv||0;}catch(e){}if(Math.max(nv0,0)<=NET.v)return;}
-  var prev=S&&S.log&&S.log.length?S.log[S.log.length-1]:null,wasOver=S&&S.over;
+  var prev=S&&S.log&&S.log.length?S.log[S.log.length-1]:null,wasOver=S&&S.over,pre=(quiet||wasOver)?null:netCapMk();
   if(!netLoad(raw,v)){ui.busy=false;if(NET.kicked)netEnd('The other player let a bot take your seat, so you are out of that game.');return;}
   tunClear();ui.tunId=0;ui.sel=null;ui.focus=null;ui.frSel=null;ui.busy=false;ui.lmSeen=S.lastMove;
   if(wasOver&&!S.over){ui.rvFor=null;ui.rvTok=(ui.rvTok||0)+1;$('ov-end').hidden=true;pickSel={};NET.lsh=false;resetBoard();toast('Rematch started.',2600);}
-  else if(quiet){resetBoard();}else if(!wasOver)netNews(prev);
+  else if(quiet){resetBoard();}else if(!wasOver){netNews(prev);netFx(pre,prev);}
   render();runAI();
+}
+function netCapMk(){ // what the card market looks like right now, so the other player's draw can be shown
+  if(document.hidden||!S||!S.faceUp)return null;
+  var o={fu:S.faceUp.slice(),face:[],deck:null};
+  for(var i=0;i<5;i++)o.face.push(fxCap('.mk[data-i="'+i+'"] .card'));
+  o.deck=fxCap('.mk.deck .card');
+  return o;
+}
+function netFx(pre,prev){ // replay the other player's card draws: the same float-away and slide-in the bots get
+  if(!pre||!S||!S.log)return;
+  var i0=-1;if(prev)for(var k=S.log.length-1;k>=0;k--){if(S.log[k].t===prev.t&&S.log[k].p===prev.p){i0=k;break;}}
+  var fresh=S.log.slice(i0+1).filter(function(l){return l.p!=null&&l.p!==S.seat&&!l.s;}),used={};
+  fresh.forEach(function(l){
+    var m=/took a face-up (.+) card\./.exec(l.t),c=null,s,pass;
+    if(m){Object.keys(CN).forEach(function(q){if(CN[q]===m[1])c=q;});
+      if(c){var slot=-1;for(pass=0;pass<2&&slot<0;pass++)for(s=0;s<5;s++){if(!used[s]&&pre.fu[s]===c&&pre.face[s]&&(pass===1||S.faceUp[s]!==c)){slot=s;break;}}
+        if(slot>=0){used[slot]=1;FX.push({k:'face',i:slot,c:c,pid:l.p,r:pre.face[slot].r,h:pre.face[slot].h});}}
+    }else if(/from the deck/.test(l.t)&&pre.deck){FX.push({k:'deck',i:-1,c:null,pid:l.p,r:pre.deck.r,h:pre.deck.h});}
+  });
 }
 function netNews(prev){
   var i=-1;if(prev)for(var k=S.log.length-1;k>=0;k--){if(S.log[k].t===prev.t&&S.log[k].p===prev.p){i=k;break;}}
@@ -3798,9 +3828,9 @@ function fxMkin(){
 function numWord(n){return ['zero','one','two','three','four','five','six','seven','eight','nine','ten'][n]||String(n);}
 function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
-  return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. A contract that is not delivered within '+FR_EXP+' rounds expires and is swapped for a new one. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
+  return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Up to '+numWord(FR_SLOTS)+' public contracts ask for goods to reach a market ('+ml+'). The contracts on offer are spread across the '+sn[0]+' and '+sn[1]+' markets when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+' (a green arrow). If a good\u2019s current city is close to the market, the price is lower (a red arrow). A contract that is not delivered within '+FR_EXP+' rounds expires and is swapped for a new one. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.7'; // change this each time you upload a new version
+var BUILD='2026.12.30.8'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;
