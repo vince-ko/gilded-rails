@@ -421,6 +421,7 @@ table.res tr.tot td{font-family:var(--display);font-size:19px;font-weight:700}
   <p class="tl">You can pick your tickets now. The game waits for them.</p>
 </div></div>
 
+<div class="nudge" id="nudge" role="alert" hidden data-act="nudgex"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="nudge-t"></span></div>
 <div class="ov" id="ov-leave" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lv-h">
   <h2 id="lv-h">Leave this game?</h2>
   <p id="lv-p"></p>
@@ -464,7 +465,7 @@ table.res tr.tot td{font-family:var(--display);font-size:19px;font-weight:700}
   <div id="en-rev"></div>
   <div id="en-tbl" style="overflow-x:auto"></div>
   <div id="en-tk"></div>
-  <div class="mrow"><button class="btn go" data-act="again">Play again</button></div>
+  <div class="mrow"><button class="btn go" data-act="again" id="en-again">Play again</button><button class="btn" data-act="again" id="en-menu" hidden>Menu</button></div>
   <p class="tl" style="text-align:center;margin-top:10px"><button type="button" class="plink" data-act="reccopy">Copy game data</button></p>
 </div></div>
 
@@ -659,6 +660,15 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .btag{font:600 8px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;opacity:.45;text-align:left;margin:-3px 0 2px 4px}
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa0a6;vertical-align:1px}.pdot.on{background:#2fa84f}
 .who .pdot{margin:0 0 1px 5px;width:7px;height:7px}.pdot.off{background:#d6453d}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+*{touch-action:manipulation}
+input,textarea{-webkit-user-select:text;user-select:text}
+.players .pchip .nm .who{line-height:1.38;padding-bottom:3px;margin-bottom:-3px}
+.pchip .nm .sc,.rv-n,table.res tr.tot td:not(:first-child){font-family:'Literata',Georgia,serif;font-weight:700;font-feature-settings:'lnum' 1,'tnum' 1}
+.pchip[data-act=netpoke]{cursor:pointer}
+.nudge{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translate(-50%,-160%);z-index:90;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#1a2230;color:#f3e6c4;border:1.5px solid #e9b64a;box-shadow:0 6px 20px rgba(0,0,0,.4);font-weight:600;font-size:15px;max-width:92vw}
+.nudge[hidden]{display:none}.nudge.show{animation:ndin .35s cubic-bezier(.2,.9,.3,1.2) forwards}.nudge.show svg{animation:ndring .9s ease .3s 2;transform-origin:50% 10%}
+@keyframes ndin{to{transform:translate(-50%,0)}}@keyframes ndring{0%,100%{transform:rotate(0)}20%{transform:rotate(18deg)}40%{transform:rotate(-16deg)}60%{transform:rotate(10deg)}80%{transform:rotate(-8deg)}}
 .sheet p.bigcode{font:700 34px/1.1 var(--display,inherit);letter-spacing:.3em;text-align:center;margin:10px 0 14px;padding-left:.3em}
 #netbox{margin:10px 0}
 .netjoin{display:flex;gap:8px;margin:8px 0}
@@ -738,6 +748,7 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .fc1 em{font:600 13px var(--serif);font-style:normal}
 .fc1 strong{font:700 18px/1 var(--serif);margin-left:2px}
 .fc1 .rs{font:700 10.5px var(--body);color:#fff;background:var(--signal);border-radius:8px;padding:2px 6px}
+.fc1 .xp{display:inline-flex;align-items:center;gap:3px;font:700 10.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}.fc1 .xp.lo{color:#c0392b}
 .fc1 .dl{font:700 10px var(--body);letter-spacing:.04em;text-transform:uppercase;color:#1b1f24;background:#e9b64a;border-radius:3px;padding:3px 6px}
 .fc1.go{box-shadow:0 0 0 2px color-mix(in srgb,#e9b64a 55%,transparent),0 0 10px rgba(233,182,74,.6),inset 0 0 0 2px var(--panel),inset 0 0 0 2.6px color-mix(in srgb,var(--gd) 45%,transparent)}
 .fc1.sel{outline:2px solid var(--signal);outline-offset:2px}
@@ -1336,7 +1347,7 @@ function drawPathFx(){
 }
 
 // ---- claimed routes: chunky toy-plastic trains in player colours; unclaimed routes are flat printed slots ----
-var PCOL=[{top:'#c4122f',side:'#85101f',dark:'#45070f',hi:'#f26a7e'},{top:'#2457c4',side:'#183a86',dark:'#0b1f50',hi:'#7aa4f0'},{top:'#1f9444',side:'#13652d',dark:'#093616',hi:'#6fd08c'},{top:'#8c58d0',side:'#5b3591',dark:'#2e1a52',hi:'#c8a8f4'}];
+var PCOL=[{top:'#1f9444',side:'#13652d',dark:'#093616',hi:'#6fd08c'},{top:'#3a3d48',side:'#23252d',dark:'#101116',hi:'#8d93a3'},{top:'#c4122f',side:'#85101f',dark:'#45070f',hi:'#f26a7e'},{top:'#2457c4',side:'#183a86',dark:'#0b1f50',hi:'#7aa4f0'}];
 var CLAIMS_ON=true,CLAIMS={},CLOSED={};
 function mixc(a,b,t){var A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),r=function(sh){return Math.round(((A>>sh)&255)*(1-t)+((B>>sh)&255)*t)};return 'rgb('+r(16)+','+r(8)+','+r(0)+')'}
 function pSym(kind,r){bx.beginPath();
@@ -1704,7 +1715,7 @@ var CFILL={red:'#cd4b45',blue:'#6a9bd6',green:'#79ae6c',yellow:'#e3bb3c',black:'
 // game rules: these are the defaults; a map can change any of them in its "rules" block
 var RULES=(function(){var d={trains:45,pts:{1:1,2:2,3:4,4:7,5:10,6:15,7:18,8:21},perColor:12,locos:14,startCards:4,finalAt:2,longestBonus:10},o=MAP.rules||{};for(var k in o)d[k]=o[k];return d;})();
 var RPTS=RULES.pts,TRAINS=RULES.trains;
-var PCOL=['#c4122f','#2457c4','#1f9444','#8c58d0'], PSYM=['\u25CF','\u25B2','\u25A0','\u25C6'], PNAME=['You','Ada','Bram','Cleo'];
+var PCOL=['#1f9444','#3d414d','#c4122f','#2457c4'], PSYM=['\u25CF','\u25B2','\u25A0','\u25C6'], PNAME=['You','Ada','Bram','Cleo'];
 
 // cities and routes come straight from the map, so the board and the rules can never disagree
 var C={}, CITY_IDS=[], ROUTES=[], ADJ={}, RID={};
@@ -1986,6 +1997,7 @@ var GOODS=FRP?FRP.goods:[],GN=FRP?FRP.names:{},HOMES=FRP?FRP.homes:{},MARKETS=FR
 var NORTHM=FRP?FRP.sideA:[]; // markets on side 0 of the map; every other market is side 1
 function frSide(m){return NORTHM.indexOf(m)>=0?0:1;}
 var FRC=FRP?FRP.cfg:{},FR_EVERY=FRC.FR_EVERY,FR_CAP=FRC.FR_CAP,FR_BONUS=FRC.FR_BONUS,FR_BONUS_N=FRC.FR_BONUS_N,FR_DECK=FRC.FR_DECK,FR_MOVES=FRC.FR_MOVES,FR_START=FRC.FR_START,FR_STEP=FRC.FR_STEP,FR_SHIFT1=FRC.FR_SHIFT1,FR_MINSTAY=FRC.FR_MINSTAY,FR_TPP=FRC.FR_TPP;
+var FR_EXP=(FRC&&FRC.FR_EXP)||10; // rounds a contract stays on offer before it is swapped
 function frFix(F){if(!F.act){F.act=GOODS.slice();F.order=GOODS.slice();}if(!F.mv)F.mv={};return F;}
 var FRD={};
 function frDist(h,m){var k=h+'|'+m;if(FRD[k]===undefined){var sp=dijkstra(h,m,function(r){return r.len;});FRD[k]=sp?sp.cost:0;}return FRD[k];}
@@ -2065,10 +2077,21 @@ function frUnlock(){
   F.ev={seq:F.ev.seq+1,kind:'unlock',g:g,c:F.src[g],txt:'New freight: '+GN[g]+' at '+F.src[g]+'.'};
   L(F.ev.txt,null,true);
 }
+function frExpire(){
+  var F=frFix(S.fr);
+  F.up.forEach(function(c,i){
+    if(!c||(c.a||0)<FR_EXP)return;
+    F.up[i]=null;var n=frDraw(i);
+    if(!n){F.up[i]=c;return;}
+    F.disc.push({g:c.g,m:c.m,b:c.b,r:0});F.up[i]=n;
+    L('Contract expired: '+GN[c.g]+' to '+c.m+'. New: '+GN[n.g]+' to '+n.m+'.',null,true);
+  });
+}
 function frRound(){
   var F=frFix(S.fr);F.round++;
-  F.up.forEach(function(c){if(c&&c.r<FR_CAP)c.r++;});
+  F.up.forEach(function(c){if(c&&c.r<FR_CAP)c.r++;if(c&&F.round>FR_START)c.a=(c.a||0)+1;});
   if(F.round>=FR_START&&(F.round-FR_START)%FR_STEP===0)frUnlock();
+  frExpire();
   if(F.next&&F.round>=F.shiftAt)frShift();
   else if(!F.next&&F.round>=F.shiftAt-1){frPlan();if(!F.next&&F.round>=F.shiftAt){var ne=1e9,shw=frShown(F);F.act.forEach(function(g){if(shw[g])ne=Math.min(ne,(F.mv[g]||0)+FR_MINSTAY);});F.shiftAt=Math.max(F.round+1,Math.min(ne+1,F.round+3));}}
 }
@@ -2497,8 +2520,8 @@ function doTunnel(ok){
 var FRM={tr:null,tv:'x',mv:0,off:0,last:0,pause:0,w:0,drag:null,still:true,suppress:0,speed:10};
 function frReduce(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function frChip(c,i,p0,mine){
-  var go=frCanDeliver(p0,c)&&p0.trains>=frTr(c),pts=frPts(c);
-  return '<button type="button" class="fc1'+(go?' go':'')+(ui.frSel===i?' sel':'')+'" data-act="frsel" data-i="'+i+'" aria-label="'+GN[c.g]+' to '+esc(c.m)+', '+pts+' points'+(go?', ready to deliver':'')+'">'+frTag(c.g,20)+'<u>\u203A</u><em>'+esc(c.m)+'</em><strong>'+pts+'</strong>'+(c.r?'<b class="rs">+'+c.r+'</b>':'')+(go?'<b class="dl">'+(mine?'Deliver':'Ready')+'</b>':'')+'</button>';
+  var go=frCanDeliver(p0,c)&&p0.trains>=frTr(c),pts=frPts(c),xl=Math.max(1,FR_EXP-(c.a||0));
+  return '<button type="button" class="fc1'+(go?' go':'')+(ui.frSel===i?' sel':'')+'" data-act="frsel" data-i="'+i+'" aria-label="'+GN[c.g]+' to '+esc(c.m)+', '+pts+' points, expires in '+xl+(xl===1?' round':' rounds')+(go?', ready to deliver':'')+'">'+frTag(c.g,20)+'<u>\u203A</u><em>'+esc(c.m)+'</em><strong>'+pts+'</strong>'+(c.r?'<b class="rs">+'+c.r+'</b>':'')+'<b class="xp'+(xl<=2?' lo':'')+'" title="Expires in '+xl+(xl===1?' round':' rounds')+'"><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8"/><path d="M6 3.4V6l1.8 1.1"/></svg>'+xl+'</b>'+(go?'<b class="dl">'+(mine?'Deliver':'Ready')+'</b>':'')+'</button>';
 }
 function frMeasure(){
   FRM.tv='x';
@@ -2689,12 +2712,12 @@ function render(){
   $('players').className='players'+(S.players.length>2?' many':'')+(S.players.length===3?' p3':'');
   $('players').innerHTML=S.players.map(function(p,i){
     var on=(S.turn===i&&!S.over&&S.phase==='play'),counts='<span class="cts">'+ico('train',p.trains,'trains')+ico('card',cardTotal(p),'cards')+ico('tix',p.tickets.length,'tickets')+(S.fr?ico('ctr',(p.fr&&p.fr.n)||0,'freight contracts completed'):'')+'</span>';
-    return '<div class="pchip'+(S.fr?' fr':'')+(on?' on':'')+'" style="--pc:'+pcol(i)+'"'+(on?' aria-current="true"':'')+'><span class="sym" style="background:'+pcol(i)+'">'+PSYM[i]+'</span><span class="nm"><span class="who">'+esc(p.name)+netDot(i)+'</span><span class="sc">'+p.score+'</span></span><span class="st">'+counts+'</span></div>';
+    return '<div class="pchip'+(S.fr?' fr':'')+(on?' on':'')+'" style="--pc:'+pcol(i)+'"'+netPokeAttr(i)+(on?' aria-current="true"':'')+'><span class="sym" style="background:'+pcol(i)+'">'+PSYM[i]+'</span><span class="nm"><span class="who">'+esc(p.name)+netDot(i)+'</span><span class="sc">'+p.score+'</span></span><span class="st">'+counts+'</span></div>';
   }).join('');
   var p0=S.players[me()],isMe=!S.allAI;
   var st='';
   if(!S.over&&S.phase==='play'&&!cur().ai&&!ui.busy&&S.draws===0&&(!S.hot||S.turn===S.seat)&&!hasAction(cur()))st='No legal move.<span class="sub"><button class="btn" style="margin-top:8px" data-act="pass">Pass turn</button></span>';
-  $('status').innerHTML=st+netStatusHTML();
+  var shtml=st+netStatusHTML();$('status').innerHTML=shtml;$('status').style.display=shtml?'':'none';
   // one-time hint on the very first turn, and the final-round notice
   if(!S.over&&S.phase==='play'&&!S.pending&&!cur().ai&&!ui.busy&&!ui.hinted&&(!S.hot||S.turn===S.seat)){ui.hinted=true;toast('Your turn: draw 2 cards, claim a route, or draw tickets.',5200);}
   if(S.final&&!ui.finalSeen){ui.finalSeen=true;toast('Final round: everyone gets one more turn.',4200);}
@@ -2833,7 +2856,7 @@ function renderEnd0(){
 
 function renderEnd(){
   if(ui.rvFor===S)return;
-  ui.rvFor=S;renderEnd0();revStart();
+  ui.rvFor=S;renderEnd0();netEndBtns();revStart();
 }
 function revStart(){
   var tok=ui.rvTok=(ui.rvTok||0)+1,R=S.results,N=S.players.length,ov=$('ov-end'),order=[],shown=[];
@@ -3014,7 +3037,7 @@ function cloudLoad(){
    s = the whole game as text, h = a tiny header (version, who wrote it, player names, map).
    Only the phone whose turn it is writes. The other phone checks the header every few seconds
    and loads the new game when the version goes up. Bots are played by whichever person moved last. */
-var NET={on:false,code:'',seat:0,who:'me',v:0,sig:'',busy:false,pend:null,err:0,seenAt:0,names:['',''],timer:0,jc:'',beat:0,seen:[0,0],left:null,lbl:'',lsh:false,kicked:false};
+var NET={on:false,code:'',seat:0,who:'me',v:0,sig:'',busy:false,pend:null,err:0,seenAt:0,names:['',''],timer:0,jc:'',beat:0,seen:[0,0],left:null,lbl:'',lsh:false,kicked:false,nd:0,poked:0,ac:null,rm:false,ov:0};
 var NET_SV=1,NET_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',NET_LEN=5; // NET_SV: bump it when the saved game changes shape, so old and new copies refuse to mix
 function netOK(){return !!(window.GR_FB&&window.GR_FB.url&&window.fetch);}
 function netMs(){return (DBG&&window.__GR_POLL)||2800;}
@@ -3039,7 +3062,7 @@ function netName(){var n=nameOf(selId());return String(n||'').trim();}
 function netSig(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||k==='nv'))?undefined:v;});} // to compare two games
 function netBody(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'))?undefined:v;});} // what is sent: the game and its version number together // what is shared: everything except this phone's own seat and profile
 function ntr(){if(DBG){(window.__nlog=window.__nlog||[]).push([Date.now()%100000].concat([].slice.call(arguments)));}}
-function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];NET.beat=0;NET.seen=[0,0];NET.left=null;NET.lbl='';NET.lsh=false;NET.kicked=false;}
+function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];NET.beat=0;NET.seen=[0,0];NET.left=null;NET.lbl='';NET.lsh=false;NET.kicked=false;NET.nd=0;try{NET.nd=+localStorage.getItem('gr.nd.'+code)||0;}catch(e){}NET.poked=0;}
 function netOff(){clearTimeout(NET.timer);NET.on=false;NET.code='';NET.pend=null;NET.busy=false;}
 function netEnter(){applyName();resetBoard();pickSel={};$('ov-setup').hidden=true;ML.home();render();save();runAI();}
 function netCreate(){
@@ -3126,7 +3149,8 @@ function netTake(raw,v,quiet){ // the other phone moved: load the new game
   var prev=S&&S.log&&S.log.length?S.log[S.log.length-1]:null,wasOver=S&&S.over;
   if(!netLoad(raw,v)){ui.busy=false;if(NET.kicked)netEnd('The other player let a bot take your seat, so you are out of that game.');return;}
   tunClear();ui.tunId=0;ui.sel=null;ui.focus=null;ui.frSel=null;ui.busy=false;ui.lmSeen=S.lastMove;
-  if(quiet){resetBoard();}else if(!wasOver)netNews(prev);
+  if(wasOver&&!S.over){ui.rvFor=null;ui.rvTok=(ui.rvTok||0)+1;$('ov-end').hidden=true;pickSel={};NET.lsh=false;resetBoard();toast('Rematch started.',2600);}
+  else if(quiet){resetBoard();}else if(!wasOver)netNews(prev);
   render();runAI();
 }
 function netNews(prev){
@@ -3145,8 +3169,8 @@ function netNames(h){
 }
 function netSched(){
   clearTimeout(NET.timer);if(!NET.on)return;
-  if(S&&S.over&&NET.pend===null&&!NET.busy){NET.on=false;return;}
-  var wait=S&&!S.over&&need()!==S.seat,ms=document.hidden?20000:(wait?netMs():netMs()*3);
+  if(S&&S.over&&NET.pend===null&&!NET.busy&&(typeof ui==='undefined'||ui.rvFor!==S)){if(++NET.ov>4){NET.on=false;return;}}else NET.ov=0;
+  var wait=S&&!S.over&&need()!==S.seat,ms=document.hidden?20000:(S&&S.over?Math.max(4000,netMs()*2):(wait?netMs():netMs()*3));
   if(NET.err>2)ms=Math.min(30000,ms*(NET.err-1));
   NET.timer=setTimeout(netTick,ms);
 }
@@ -3211,11 +3235,11 @@ function runNet(){
 }
 function netStatusHTML(){
   if(!S||!S.net)return '';
-  var h='',w=need(),o=1-S.seat,op=S.players[o];
+  var h='',o=1-S.seat,op=S.players[o];
   if(!NET.names[1])h+='<div class="nstat">Game code <b class="ncode">'+esc(S.net.code)+'</b>. Waiting for the other player to join. <button type="button" class="plink" data-act="netshare">Share invite</button></div>';
   else if(!S.over&&op&&!op.ai){
     if(NET.left!=null&&NET.left!==S.seat)h+='<div class="nstat warn">'+esc(op.name)+' left the game. <button type="button" class="plink" data-act="netleft">Choose what happens</button></div>';
-    else if(w===o)h+='<div class="nstat">Waiting for '+esc(op.name)+'. <button type="button" class="plink" data-act="netnudge">Nudge</button>'+(netGone(o)?' <button type="button" class="plink" data-act="netbotask">Let a bot take over</button>':'')+'</div>';
+    else if(need()===o&&netGone(o))h+='<div class="nstat">'+esc(op.name)+' has been away a while. <button type="button" class="plink" data-act="netbotask">Let a bot take over</button></div>';
   }
   if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
   return h;
@@ -3236,6 +3260,29 @@ function netAgo(ts){
   var n=Math.round(d/86400000);return 'last here '+n+(n===1?' day ago':' days ago');
 }
 function netGone(o){return !!NET.seen[o]&&Date.now()-NET.seen[o]>86400000;}
+function netPokeAttr(i){ // the other player's name card can be tapped to nudge them
+  if(!S||!S.net||!NET.on||S.over||i===S.seat||i>1||!NET.names[1])return '';
+  var p=S.players[i];if(!p||p.ai)return '';
+  return ' data-act="netpoke" role="button" tabindex="0" aria-label="Nudge '+esc(p.name)+'"';
+}
+function netPoke(){
+  var o=1-S.seat,op=S&&S.players[o];if(!NET.on||!op||op.ai||S.over)return;
+  if(Date.now()-NET.poked<8000){toast('Already nudged. Give '+esc(op.name)+' a moment.',2200);return;}
+  NET.poked=Date.now();
+  netReq('PATCH',NET.code+'/h',{nd:Date.now(),nf:S.seat}).then(function(){toast('Nudged '+esc(op.name)+'.',2200);}).catch(function(e){NET.poked=0;toast(esc(netWhy(e)),3600);});
+}
+function netChime(){
+  try{var c=NET.ac;if(!c||c.state!=='running')return;
+    [880,1175].forEach(function(f,i){var t=c.currentTime+i*.2,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.55);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.6);});}catch(e){}
+}
+function netAlarm(name){
+  var b=$('nudge');if(!b)return;
+  $('nudge-t').textContent=name+' nudged you';
+  b.hidden=false;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');
+  clearTimeout(b._t);b._t=setTimeout(function(){b.hidden=true;b.classList.remove('show');},8000);
+  try{if(navigator.vibrate)navigator.vibrate([180,90,180]);}catch(e){}
+  netChime();
+}
 function netBeat(){ // say "I'm here" every so often, only while the game is on screen
   if(!NET.on||document.hidden||!$('ov-setup').hidden||!S||S.over)return;
   if(Date.now()-NET.beat<25000)return;
@@ -3244,6 +3291,12 @@ function netBeat(){ // say "I'm here" every so often, only while the game is on 
 }
 function netPresence(h){ // read the other player's last-seen time and whether someone left; true = the game was ended
   if(h.end&&S&&S.net&&!S.over){netEnd('The other player ended the game.');return true;}
+  var nd=+h.nd||0;
+  if(nd>NET.nd){
+    if(h.nf===NET.seat)NET.nd=nd;
+    else if((h.nf===0||h.nf===1)&&!document.hidden){NET.nd=nd;try{localStorage.setItem('gr.nd.'+NET.code,String(nd));}catch(e){}
+      if(Date.now()-nd<6*3600000&&S&&S.net&&S.players[h.nf]&&!S.over)netAlarm(S.players[h.nf].name);}
+  }
   NET.seen=[+h.p0||0,+h.p1||0];NET.left=(h.left===0||h.left===1)?h.left:null;
   var key=netAgo(NET.seen[1-NET.seat])+'|'+NET.left;
   if(key!==NET.lbl){NET.lbl=key;if(S&&S.net&&NET.names[1]&&!S.over)render();}
@@ -3280,6 +3333,32 @@ function netBotFor(seat){ // a bot plays this seat from now on
   S.drv=S.seat;L(p.name+' is out. A bot plays on.');
   ui.sel=null;ui.busy=false;save();netPush();render();runAI();
 }
+function netEndBtns(){ // end screen: online games get a Play again that reuses the same room
+  var a=$('en-again'),m=$('en-menu');if(!a||!m)return;
+  var live=!!(S&&S.net&&NET.on&&S.over&&NET.left==null&&S.players[0]&&S.players[1]&&!S.players[0].ai&&!S.players[1].ai);
+  a.setAttribute('data-act',live?'netagain':'again');a.disabled=false;a.textContent='Play again';
+  m.hidden=!live;
+}
+function netAgain(){ // same room, same players, same bots: a fresh game
+  if(!NET.on||!S||!S.over||!S.net||NET.rm)return;
+  var old=S,a=$('en-again');NET.rm=true;a.disabled=true;a.textContent='Starting\u2026';
+  function back(msg){NET.rm=false;a.disabled=false;a.textContent='Play again';if(msg)toast(esc(msg),3600);}
+  netReq('GET',NET.code+'/h').then(function(h){
+    if(!h){back('That game is no longer there.');return;}
+    if(h.end||h.left===0||h.left===1){back('The other player has left, so there is no one to play.');return;}
+    if((h.v||0)>NET.v){ // the other phone already started one: join it
+      return netReq('GET',NET.code+'/s').then(function(raw){NET.rm=false;if(typeof raw==='string')netTake(raw,h.v);});
+    }
+    var names=old.players.map(function(p){return p.name;}),diff=old.diff||'normal',who=NET.who,seat=NET.seat,code=NET.code;
+    clearTimeout(aiTimer);
+    newGame(old.players.length-1,false,2,names,diff);
+    S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=who;S.hot=true;S.seat=seat;S.net={code:code};S.drv=seat;S.nv=NET.v;
+    NET.sig='';NET.pend=null;NET.lsh=false;
+    ui.rvFor=null;ui.rvTok=(ui.rvTok||0)+1;$('ov-end').hidden=true;
+    applyName();resetBoard();pickSel={};ML.home();render();save();runAI();
+    NET.rm=false;netPush();
+  }).catch(function(e){back(netWhy(e));});
+}
 function netEnd(msg,tell){ // leave this online game and clear it from this phone
   var code=NET.code;
   if(tell&&code)netReq('PATCH',code+'/h',{end:1}).catch(function(){});
@@ -3299,6 +3378,7 @@ function netTest(){
   netMsg('Testing\u2026');
   netReq('PUT','ping',{t:Date.now(),s:'ok'}).then(function(){return netReq('GET','ping/s');}).then(function(v){netMsg(v==='ok'?'\u2713 Connected to the game server.':'The server answered, but not as expected.');}).catch(function(e){netMsg('\u2717 '+netWhy(e));});
 }
+document.addEventListener('pointerdown',function(){try{var AC=window.AudioContext||window.webkitAudioContext;if(AC&&!NET.ac)NET.ac=new AC();if(NET.ac&&NET.ac.state==='suspended')NET.ac.resume();}catch(e){}},{passive:true});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&NET.on)netTick();});
 window.addEventListener('online',function(){if(NET.on){NET.err=0;netTick();if(NET.pend!==null)netFlush();}});
 (DBG?window:{}).__net={NET:NET,tick:netTick,push:netPush,auto:function(){if(!S||S.over||need()!==S.seat)return false;if(S.tunnel){if(S.tunnel.pid!==S.seat)return false;tunnelResolve(!!S.tunnel.can);ui.sel=null;save();netMine();runAI();return true;}var pl=S.log[S.log.length-1];aiStep();ui.sel=null;announce(pl);save();netMine();runAI();return true;}};
@@ -3572,6 +3652,9 @@ function onClick(e){
   if(a==='netshare'){netShare(false);return;}
   if(a==='invclose'){$('ov-invite').hidden=true;return;}
   if(a==='netpause'){netPause();return;}
+  if(a==='netpoke'){netPoke();return;}
+  if(a==='netagain'){netAgain();return;}
+  if(a==='nudgex'){$('nudge').hidden=true;return;}
   if(a==='netresign'){netResign();return;}
   if(a==='netstay'){$('ov-leave').hidden=true;return;}
   if(a==='netleft'){netGoneSheet('left');return;}
@@ -3715,9 +3798,9 @@ function fxMkin(){
 function numWord(n){return ['zero','one','two','three','four','five','six','seven','eight','nine','ten'][n]||String(n);}
 function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
-  return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
+  return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Two public contracts ask for one good to reach a market ('+ml+'). The two contracts on offer are always one '+sn[0]+' and one '+sn[1]+' market when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+'. A contract that is not delivered within '+FR_EXP+' rounds expires and is swapped for a new one. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.6'; // change this each time you upload a new version
+var BUILD='2026.12.30.7'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;
