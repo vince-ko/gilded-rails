@@ -177,6 +177,7 @@ html,body{overscroll-behavior:none}
 .mapctl button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-size:20px;font-weight:600;line-height:1}
 .tiltctl{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1.5px solid var(--line);border-radius:10px;padding:5px 12px;width:min(230px,calc(100% - 70px));font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--muted)}
 .tiltctl input{flex:1;min-width:0;height:28px;margin:0;accent-color:var(--signal)}
+.banner.wait{font-size:12px;letter-spacing:.05em;white-space:normal;text-align:center;max-width:calc(100% - 130px);line-height:1.2}
 .banner{position:absolute;left:50%;transform:translateX(-50%);top:8px;z-index:3;white-space:nowrap;background:var(--signal);color:#fff;font-family:var(--display);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:15px;padding:4px 10px;border-radius:6px}
 .panel{display:flex;flex-direction:column;gap:10px;min-width:0}
 .box{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px}
@@ -734,6 +735,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 :root{--gd:#a97c1f}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gd:#d9b45f}}
 :root[data-theme="dark"]{--gd:#d9b45f}
+#freight .h .plk{display:inline-flex;align-items:center;gap:5px;font:700 14px var(--display);letter-spacing:.04em}
 #freight .h .note{margin-left:auto;font:600 10.5px var(--body);letter-spacing:0;text-transform:none;display:flex;align-items:center;gap:6px;color:var(--muted)}
 #freight.warn .h .note{color:#8a5a00}
 :root[data-theme="dark"] #freight.warn .h .note{color:#e9b64a}
@@ -1009,6 +1011,7 @@ function draw(){
   gl.uniform1f(U.u_shore,SHOW_SHORE?1:0);gl.uniform1f(U.u_t01,t);gl.uniform1f(U.u_contour,contour);gl.uniform2f(U.u_texel,1/HW,1/HH);
   view={m:m,s:s,tx:tx,ty:ty,w:w,h:h,dpr:dpr};drawTable(m,s,tx,ty,w,h,dpr,cs);
   gl.drawElements(gl.TRIANGLES,idx.length,u32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);
+  lastDraw=performance.now();drawBoats(lastDraw); // tracks, cities and labels in the same frame as the map art, so they never trail it
 }
 function load(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(src)};i.src=src})}
 Promise.all([load(MAP.art.height),load(MAP.art.tex)]).then(function(a){
@@ -1403,7 +1406,7 @@ function drawTunnelBands(V,m,cs,E){
     bx.lineCap='round';bx.lineJoin='round';
     [[1.55,'rgba(28,18,8,.13)'],[1.0,'rgba(28,18,8,.2)']].forEach(function(w){bx.strokeStyle=w[1];bx.lineWidth=CARW*SZ*1.9*V.s*.8*w[0];bx.beginPath();pts.forEach(function(p,i){i?bx.lineTo(p[0],p[1]):bx.moveTo(p[0],p[1])});bx.stroke()})})}
 function drawBed(V,m,cs,E){bx.setTransform(1,0,0,1,0,0);bx.lineCap='round';bx.lineJoin='round';bx.strokeStyle='rgba(44,30,14,.42)';bx.lineWidth=Math.max(2.4*V.dpr,CARW*SZ*.22*V.s);
-  Object.keys(GEO).forEach(function(k){var P=GEO[k].P;bx.beginPath();for(var i=0;i<P.length;i+=4){var q=P[i],h=(hCtx&&heightImg)?groundH(q[0],q[1]):0,X=(m.a*q[0]+m.c*q[1])*V.s+V.tx,Y=(m.b*q[0]+m.d*q[1])*V.s+V.ty-h*E*cs*V.s;i?bx.lineTo(X,Y):bx.moveTo(X,Y)}bx.stroke()})}
+  Object.keys(GEO).forEach(function(k){var P=GEO[k].P,bh=GEO[k].bh||(GEO[k].bh={});bx.beginPath();for(var i=0;i<P.length;i+=4){var q=P[i],h=(i in bh)?bh[i]:(bh[i]=(hCtx&&heightImg)?groundH(q[0],q[1]):0),X=(m.a*q[0]+m.c*q[1])*V.s+V.tx,Y=(m.b*q[0]+m.d*q[1])*V.s+V.ty-h*E*cs*V.s;i?bx.lineTo(X,Y):bx.moveTo(X,Y)}bx.stroke()})}
 function drawRoutes(V,m,cs,rel,time,EX){
   var E=62*rel,NOW=anow(),ei=0;EX=EX||[];
   var list=CARS.map(function(c){
@@ -1572,6 +1575,7 @@ window.addEventListener('scroll',function(){lastScroll=performance.now()},{passi
   requestAnimationFrame(loop);
   var tn=performance.now();
   if(tn-lastScroll<160)return;                       // page is scrolling: leave the last frame alone
+  if(dq||tn-lastDraw<6)return;                       // the map and its tracks were just drawn together
   var hot=Object.keys(CANIM).length||PUFFS.length||FLASH.length||CHIPS.length||tn-lastIn<HOT||TK.on||tkEase()>.01||SEL||(DENY&&anow()-DENY.t0<1000)||PFX||animFix!==null;
   if(!hot&&tn-lastDraw<48)return;                    // idle: about 20 fps for boats and water
   lastDraw=tn;drawBoats(now)})(performance.now());
@@ -1582,12 +1586,13 @@ window.addEventListener('scroll',function(){lastScroll=performance.now()},{passi
 (DBG?window:{}).__boatT=function(v){fixedT=v;drawBoats(performance.now())};
 window.addEventListener('resize',draw);
 function dprv(){return Math.min(window.devicePixelRatio||1,2)}
-function zoomAt(qx,qy,nz){ // qx,qy: CSS px inside canvas
+var dq=0;function schedDraw(){if(dq)return;dq=requestAnimationFrame(function(){dq=0;draw()})}
+function zoomAt(qx,qy,nz,defer){ // qx,qy: CSS px inside canvas
   nz=Math.max(1,Math.min(ZMAX,nz));var d=dprv(),w=cv.width,h=cv.height,k=nz/zoom;
   var ax=qx*d-w/2,ay=qy*d-h/2;
   panX=ax-(ax-panX)*k;panY=ay-(ay-panY)*k;zoom=nz;
   if(nz<=1.0001){panX=0;panY=0}
-  draw();
+  if(defer)schedDraw();else draw();
 }
 var raf=0;
 function tween(tz,qx,qy,resetPan){
@@ -1607,10 +1612,10 @@ function pinchInfo(){var a=pts();return{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y
 cv.addEventListener('pointerdown',function(e){camCancel();cancelAnimationFrame(raf);cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
   if(pts().length===1){moved=0;downT=Date.now()}else if(pts().length===2){var p=pinchInfo();prevD=p.d;prevMx=p.mx;prevMy=p.my;moved=99}});
 cv.addEventListener('pointermove',function(e){var p=ptrs[e.pointerId];if(!p)return;var n=pts().length,d=dprv();
-  if(n===1){var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);panX+=dx*d;panY+=dy*d;if(zoom>1.0001)draw()}
+  if(n===1){var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);panX+=dx*d;panY+=dy*d;if(zoom>1.0001)schedDraw()}
   else if(n===2){p.x=e.clientX;p.y=e.clientY;var q=pinchInfo(),r=cv.getBoundingClientRect();
     panX+=(q.mx-prevMx)*d;panY+=(q.my-prevMy)*d;
-    zoomAt(q.mx-r.left,q.my-r.top,zoom*q.d/Math.max(prevD,1));prevD=q.d;prevMx=q.mx;prevMy=q.my}});
+    zoomAt(q.mx-r.left,q.my-r.top,zoom*q.d/Math.max(prevD,1),1);prevD=q.d;prevMx=q.mx;prevMy=q.my}});
 function up(e){if(!ptrs[e.pointerId])return;var wasOne=pts().length===1;delete ptrs[e.pointerId];
   if(zoom<=1.0001){panX=0;panY=0}
   if(wasOne&&moved<10&&Date.now()-downT<300){var now=Date.now(),r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -2605,7 +2610,7 @@ function frRender(){
   if(ui.frSel!=null&&!F.up[ui.frSel])ui.frSel=null;
   var left=Math.max(1,F.shiftAt-F.round),warn=!!F.next&&F.next.some(function(m){return frShown(F)[m.g];}),fill=Math.max(0,Math.min(4,Math.floor(5*(FR_EVERY-left)/FR_EVERY))),pips='';
   for(var k=0;k<5;k++)pips+='<i'+(k<fill?' class="on"':'')+'></i>';
-  var wait=Math.max(1,FR_START-F.round),note=pre?wait+(wait>1?' rounds':' round')+' until contracts show':warn?'\u21C4 shifts next round':'sources shift in '+left;
+  var wait=Math.max(1,FR_START-F.round),note=pre?'<span class="plk" role="img" aria-label="'+wait+(wait>1?' rounds':' round')+' until contracts show"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg><b>'+wait+'</b></span>':warn?'\u21C4 shifts next round':'sources shift in '+left;
   if(pre)pips='';
   var chips='';
   if(warn)F.next.forEach(function(m){if(!frShown(F)[m.g])return;chips+='<div class="fc1 mvc">'+frTag(m.g,20)+'<em>'+esc(m.from)+'</em><u>\u203A</u><em>'+esc(m.to)+'</em><b class="mt">\u21C4 next round</b></div>';});
@@ -2732,7 +2737,7 @@ function render(){
   syncMap(false);checkDone();frRender();
   if(ui.sel!==null){var sr=ROUTES[ui.sel];ML.select(sr.key,(sr.twin!==null&&owner(sr.twin)===null&&owner(sr.id)===null)?-1:sr.lane);}else ML.select(null);
   updateTicketOverlay();
-  $('banner').hidden=!S.final;
+  var bw=(!S.final&&S.net)?netWaitTxt():'',bn=$('banner');bn.textContent=S.final?'Final round':bw;bn.classList.toggle('wait',!!bw);bn.hidden=!(S.final||bw);
   $('players').className='players'+(S.players.length>2?' many':'')+(S.players.length===3?' p3':'');
   $('players').innerHTML=S.players.map(function(p,i){
     var on=(S.turn===i&&!S.over&&S.phase==='play'),counts='<span class="cts">'+ico('train',p.trains,'trains')+ico('card',cardTotal(p),'cards')+ico('tix',p.tickets.length,'tickets')+(S.fr?ico('ctr',(p.fr&&p.fr.n)||0,'freight contracts completed'):'')+'</span>';
@@ -3229,7 +3234,7 @@ function netNews(prev){
   var mine=need()===S.seat&&!S.over;
   if(!fresh.length){if(mine)toast('<b>Your turn.</b>',2800);return;}
   var l=fresh[fresh.length-1],q=S.players[l.p],t=l.t;
-  if(q&&!q.ai)t=t.replace(/drew a \w+ card from the deck/,'drew a card from the deck');
+  t=shortNews(t);
   toast(esc(t)+(mine?' <b>Your turn.</b>':''),3200,pcol(l.p));
 }
 function netNames(h){
@@ -3303,6 +3308,11 @@ function runNet(){
   }
   ui.busy=false;ui.hold=0;render();save();netSched(); // wait for the other phone
 }
+function netWaitTxt(){ // shown as a banner on the map, not in the status box
+  if(!S||!S.net||!S.isim||S.phase!=='setup'||S.pending||S.over)return '';
+  var wp=S.players.filter(function(p){return !p.ai&&!p.ik&&p.id!==S.seat;})[0];
+  return wp?'Waiting for '+wp.name+' to pick tickets':'Starting the game\u2026';
+}
 function netStatusHTML(){
   if(!S||!S.net)return '';
   var h='',o=1-S.seat,op=S.players[o];
@@ -3311,7 +3321,6 @@ function netStatusHTML(){
     if(NET.left!=null&&NET.left!==S.seat)h+='<div class="nstat warn">'+esc(op.name)+' left the game. <button type="button" class="plink" data-act="netleft">Choose what happens</button></div>';
     else if(need()===o&&netGone(o))h+='<div class="nstat">'+esc(op.name)+' has been away a while. <button type="button" class="plink" data-act="netbotask">Let a bot take over</button></div>';
   }
-  if(S.isim&&S.phase==='setup'&&!S.pending&&!S.over){var wp=S.players.filter(function(p){return !p.ai&&!p.ik&&p.id!==S.seat;})[0];h+='<div class="nstat">'+(wp?'Waiting for '+esc(wp.name)+' to choose starting tickets.':'Starting the game\u2026')+'</div>';}
   if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
   return h;
 }
@@ -3643,15 +3652,25 @@ function toast(html,ms,col){
   el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('show')},ms||2400);
 }
 function liftToast(){var el=$('toast');if(el)el.classList.toggle('lift',!!(S&&!S.over&&S.phase==='play'&&!S.players[S.turn].ai&&!(S.hot&&S.turn!==S.seat)));} // the board is yours to tap: keep the news clear of it
+function shortNews(t){ // one short line for a move someone else made
+  t=String(t||'');var m;
+  if((m=/^(.*?) claimed (.+?) \u2013 (.+?) \(\d+ cars?, \+\d+\)/.exec(t)))return m[1]+' claimed '+m[2]+' to '+m[3];
+  if((m=/^(.*?) gave up the tunnel (.+?) \u2013 (.+?) \(/.exec(t)))return m[1]+' gave up the tunnel '+m[2]+' to '+m[3];
+  if((m=/^(.*?) (?:took a face-up .+? card|drew an? .+? card from the deck)\./.exec(t)))return m[1]+' drew train cards';
+  if((m=/^(.*?) drew destination tickets\./.exec(t)))return m[1]+' drew destination tickets';
+  if((m=/^(.*?) kept (\d+) of \d+ (?:starting )?tickets\./.exec(t)))return m[1]+' kept '+m[2]+' ticket'+(m[2]==='1'?'':'s');
+  if((m=/^(.*?) delivered (.+?) from .+? to (.+?) \(\+/.exec(t)))return m[1]+' delivered '+m[2]+' to '+m[3];
+  return t;
+}
 function announce(prevLast){ // toast what the AI just did, from the new log lines
   var i=S.log.lastIndexOf(prevLast),fresh=(prevLast&&i>=0?S.log.slice(i+1):S.log.slice(-1)).filter(function(l){return !/Final round/.test(l.t)&&!l.s});
   if(!fresh.length)return;
   var l=fresh[fresh.length-1],q=l.p!=null?S.players[l.p]:null,t=l.t;
-  toast(esc(t),2600,l.p!=null?pcol(l.p):null);
+  toast(esc(shortNews(t)),2600,l.p!=null?pcol(l.p):null);
 }
 function lastMoves(){ // public news for the cover screen: never name a card drawn blind
   var other=1-need(),out=[];
-  for(var i=S.log.length-1;i>=0&&out.length<2;i--){var l=S.log[i];if(l.p===other)out.unshift(l.t.replace(/drew a \w+ card from the deck/,'drew a card from the deck'));else if(out.length)break;}
+  for(var i=S.log.length-1;i>=0&&out.length<2;i--){var l=S.log[i];if(l.p===other)out.unshift(l.t.replace(/drew an? \w+ card from the deck/,'drew a card from the deck'));else if(out.length)break;}
   return out.length===2&&out[0]===out[1]&&/from the deck/.test(out[0])?[out[0].replace('a card','two cards')]:out;
 }
 function showCover(){
@@ -3805,7 +3824,7 @@ function boot(data){
     else toast('Online play is not set up in this copy of the game.',4200);
   }
 }
-(DBG?window:{}).__iron={hcOpt:hcOpt,FRB:FRB,frDist:frDist,frBase:frBase,HOMES:HOMES,MARKETS:MARKETS,GOODS:GOODS,doDeliver:doDeliver,frCan:frCan,frRound:frRound,SMART:SMART,simNames:function(names,diff){newGame(names.length-1,true,undefined,names,diff);var g=0;while(!S.over&&g++<3000)aiStep();return S;},STYLES:STYLES,tunnelResolve:tunnelResolve,sim:sim,newGame:newGame,aiStep:aiStep,state:function(){return S;},TICKETS:TICKETS,ROUTES:ROUTES,C:C,CITY_IDS:CITY_IDS,RID:RID,TRAINS:TRAINS,cardTotal:cardTotal,longestTrail:longestTrail,
+(DBG?window:{}).__iron={shortNews:shortNews,hcOpt:hcOpt,FRB:FRB,frDist:frDist,frBase:frBase,HOMES:HOMES,MARKETS:MARKETS,GOODS:GOODS,doDeliver:doDeliver,frCan:frCan,frRound:frRound,SMART:SMART,simNames:function(names,diff){newGame(names.length-1,true,undefined,names,diff);var g=0;while(!S.over&&g++<3000)aiStep();return S;},STYLES:STYLES,tunnelResolve:tunnelResolve,sim:sim,newGame:newGame,aiStep:aiStep,state:function(){return S;},TICKETS:TICKETS,ROUTES:ROUTES,C:C,CITY_IDS:CITY_IDS,RID:RID,TRAINS:TRAINS,cardTotal:cardTotal,longestTrail:longestTrail,
   ui:ui,render:render,planFor:planFor,payOptions:payOptions,canClaim:canClaim,doClaim:doClaim,claimBlock:claimBlock,dijkstra:dijkstra,connected:connected,
   setState:function(s){S=s;resetBoard();render();},resetBoard:resetBoard,focusTicket:focusTicket,cur:cur,RPTS:RPTS};
 
@@ -3873,11 +3892,11 @@ function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
   return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Up to '+numWord(FR_SLOTS)+' public contracts ask for goods to reach a market ('+ml+'). The contracts on offer are spread across the '+sn[0]+' and '+sn[1]+' markets when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+' (a green arrow). If a good\u2019s current city is close to the market, the price is lower (a red arrow). A contract that is not delivered within '+FR_EXP+' rounds expires and is swapped for a new one. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.9'; // change this each time you upload a new version
+var BUILD='v0.9.0-beta'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
-  if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;
-  if($('build-tag'))$('build-tag').textContent='Build '+BUILD;
+  if($('su-ver'))$('su-ver').textContent='Version '+BUILD.replace(/^v/,'')+' \u00b7 '+MAP.name;
+  if($('build-tag'))$('build-tag').textContent='Version '+BUILD.replace(/^v/,'');
   if(e){if(T.intro)e.textContent=T.intro;else e.hidden=true;}
   e=$('cv');if(e)e.setAttribute('aria-label',T.aria||MAP.name);
   e=$('rules-fr');if(e){if(FRP)e.innerHTML=frRulesHTML();else e.hidden=true;}

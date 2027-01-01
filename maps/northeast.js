@@ -6,7 +6,7 @@ var G=window.GR_MAPS=window.GR_MAPS||{};
 G.northeast={
  id:'northeast',
  name:'Northeast Corridor',
- ver:'m3',                       // bump if route numbering changes: older saved games are then ignored
+ ver:'m4',                       // bump if route numbering changes: older saved games are then ignored
  w:1536,h:1024,                  // map size in map units
  art:{tex:'map-art.webp',height:'height.png'},
  text:{
@@ -146,7 +146,7 @@ G.northeast={
  freight:{                         // omit this whole block for a map without freight contracts
   goods:['steel','coal','fish','textile','grain','maple','lumber'],
   names:{steel:'Steel',coal:'Coal',fish:'Fish',textile:'Textiles',grain:'Grain',maple:'Maple',lumber:'Lumber'},
-  homes:{steel:['Cleveland','Hamilton','Erie'],coal:['Scranton','Williamsport','Altoona'],fish:['Portland','Saint John','Providence'],textile:['Springfield','Utica','Hartford'],grain:['Buffalo','Rochester','Kingston'],maple:['Burlington','Sherbrooke','Trois-Rivi\u00e8res'],lumber:['Bangor','Fredericton','Ottawa']},
+  homes:{steel:['Cleveland','Hamilton','Erie','Pittsburgh','Baltimore'],coal:['Scranton','Williamsport','Altoona'],fish:['Portland','Saint John','Providence'],textile:['Springfield','Utica','Hartford'],grain:['Buffalo','Rochester','Kingston','Richmond','Albany','Portland'],maple:['Burlington','Sherbrooke','Trois-Rivi\u00e8res'],lumber:['Bangor','Fredericton','Ottawa']},
   markets:['New York','Philadelphia','Boston','Quebec City','Montreal','Toronto'],
   sideA:['Quebec City','Montreal','Toronto'],                  // markets on one side of the map; the game keeps one contract from each side on offer
   sideNames:['northern','southern'],// how the rules text names side A and the other side
