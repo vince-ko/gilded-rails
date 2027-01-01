@@ -163,7 +163,9 @@ html,body{overscroll-behavior:none}
 #sheet .dcol{flex:1;min-width:0}
 #sheet .dcol .opt{padding:5px 7px;font-size:13px;min-height:42px;gap:6px}
 #sheet .dcol .opt.pri{font-size:13.5px;min-height:44px}
-#sheet .dcol .opt .mini{display:flex;flex-wrap:wrap;gap:2px;max-width:46%}
+#sheet .dcol .opt{flex-direction:column;align-items:flex-start;gap:5px}
+#sheet .dcol .opt .mini{display:flex;flex-wrap:nowrap;gap:2px;max-width:100%}
+#sheet .dcol .opt .mini .card{width:15px;flex:0 1 15px;min-width:8px}
 #sheet .dcol .st{margin-top:4px;font-size:12px}
 #sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #sheet .moreh{margin:10px 0 2px;color:#bdb394;font-size:12.5px;letter-spacing:.04em}
@@ -263,6 +265,7 @@ html,body{overscroll-behavior:none}
 .hc .card i{font-size:12px;left:3px;top:2px}
 .hc .cnt{position:absolute;right:-3px;bottom:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--panel);font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 4px;font-variant-numeric:tabular-nums;z-index:2}
 .hc.z .card{opacity:.28;filter:grayscale(.6)}
+.hc[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}.hc.sel .card{outline:3px solid #e9b64a;outline-offset:1px;transform:translateY(-5px);box-shadow:0 6px 14px rgba(233,182,74,.45)}.hc .card{transition:transform .15s}
 .hc.z .cnt{background:var(--muted)}
 .hc.pay .card{outline:3px solid var(--signal);outline-offset:1px}
 .tk{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1.5px solid var(--line);background:transparent;border-radius:9px;padding:7px 9px;margin-top:6px}
@@ -1808,10 +1811,10 @@ function dealOffer(deck){ // first three from the shuffled deck that spread out:
   return pick;
 }
 function newGame(nOpp,allAI,humans,names,diff){
-  var n=nOpp+1,players=[];
+  var n=nOpp+1,players=[],FIRST=(DBG&&window.__GR_FIRST!=null)?window.__GR_FIRST%n:Math.floor(Math.random()*n);
   for(var i=0;i<n;i++)players.push({id:i,dl:Array.isArray(diff)?diff[i]:diff,name:(names&&names[i])||PNAME[i],ai:allAI?true:i>=(humans||1),hand:zeroHand(),tickets:[],trains:TRAINS,score:0,routes:[],offer:[],fr:{pts:0,n:0,goods:{},bonus:0}});
   var deck=[];COLORS.forEach(function(c){for(var k=0;k<RULES.perColor;k++)deck.push(c);});for(var q=0;q<RULES.locos;q++)deck.push('loco');shuffle(deck);
-  S={players:players,deck:deck,discard:[],faceUp:[],owners:{},ticketDeck:shuffle(TICKETS.map(function(t,i){return i;})),ver:MAPVER,map:MAP.id,turn:0,draws:0,pending:null,phase:'setup',final:false,finalLeft:0,endedBy:null,over:false,results:null,log:[],passes:0,lastClaim:null,allAI:!!allAI,diff:Array.isArray(diff)?'':(diff||'easy')};
+  S={players:players,deck:deck,discard:[],faceUp:[],owners:{},ticketDeck:shuffle(TICKETS.map(function(t,i){return i;})),ver:MAPVER,map:MAP.id,turn:FIRST,first:FIRST,draws:0,pending:null,phase:'setup',final:false,finalLeft:0,endedBy:null,over:false,results:null,log:[],passes:0,lastClaim:null,allAI:!!allAI,diff:Array.isArray(diff)?'':(diff||'easy')};
   frInit();
   players.forEach(function(p){for(var k=0;k<RULES.startCards;k++)p.hand[S.deck.pop()]++;});
   for(var f=0;f<5;f++)S.faceUp.push(S.deck.pop());
@@ -1820,7 +1823,7 @@ function newGame(nOpp,allAI,humans,names,diff){
   players.forEach(function(p){if(p.ai)aiKeepInitial(p);});
   if(!allAI){S.pending={pid:0,cards:players[0].offer.slice(),min:2,initial:true};}
   else S.phase='play';
-  L('New game: '+n+' players, '+TRAINS+' trains each.');
+  L('New game: '+n+' players, '+TRAINS+' trains each.');L(nm(players[FIRST])+' goes first.',FIRST);
 }
 
 function availFor(p,r){
@@ -1927,6 +1930,7 @@ function doDrawTickets(){
 }
 function doKeep(keepIdx){
   var pd=S.pending;if(!pd)return false;var p=S.players[pd.pid];
+  if(S.isim&&pd.initial&&S.hot&&S.seat!==0&&pd.pid===S.seat)return netSendPick(keepIdx);
   var keep=pd.cards.filter(function(c,i){return keepIdx.indexOf(i)>=0;});
   if(keep.length<pd.min)return false;
   var back=pd.cards.filter(function(c,i){return keepIdx.indexOf(i)<0;});
@@ -1936,9 +1940,10 @@ function doKeep(keepIdx){
   S.pending=null;
   if(pd.initial){
     L(nm(p)+' kept '+keep.length+' of 3 starting tickets.',p.id);
+    if(S.isim){p.ik=1;netSetupCheck();}else{
     var nx=S.players.filter(function(x){return !x.ai&&x.id>p.id;})[0];
     if(nx)S.pending={pid:nx.id,cards:nx.offer.slice(),min:2,initial:true};
-    else S.phase='play';
+    else S.phase='play';}
   }else{
     L(nm(p)+' kept '+keep.length+' of '+pd.cards.length+' tickets.',p.id);
     endTurn();
@@ -1960,7 +1965,7 @@ function endTurn(){
   if(S.final){S.finalLeft--;if(S.finalLeft<=0){finishGame();return;}}
   else if(p.trains<=RULES.finalAt){S.final=true;S.finalLeft=S.players.length;S.endedBy=p.id;L(nm(p)+' is down to '+p.trains+' trains. Final round: everyone gets one more turn.',p.id);}
   S.turn=(S.turn+1)%S.players.length;
-  if(S.fr&&S.turn===0)frRound();
+  if(S.fr&&S.turn===(S.first||0))frRound();
 }
 function connected(p,a,b){
   var seen={};seen[a]=1;var q=[a];
@@ -1999,7 +2004,7 @@ var GOODS=FRP?FRP.goods:[],GN=FRP?FRP.names:{},HOMES=FRP?FRP.homes:{},MARKETS=FR
 var NORTHM=FRP?FRP.sideA:[]; // markets on side 0 of the map; every other market is side 1
 function frSide(m){return NORTHM.indexOf(m)>=0?0:1;}
 var FRC=FRP?FRP.cfg:{},FR_EVERY=FRC.FR_EVERY,FR_CAP=FRC.FR_CAP,FR_BONUS=FRC.FR_BONUS,FR_BONUS_N=FRC.FR_BONUS_N,FR_DECK=FRC.FR_DECK,FR_MOVES=FRC.FR_MOVES,FR_START=FRC.FR_START,FR_STEP=FRC.FR_STEP,FR_SHIFT1=FRC.FR_SHIFT1,FR_MINSTAY=FRC.FR_MINSTAY,FR_TPP=FRC.FR_TPP;
-var FR_SLOTS=(FRC&&FRC.FR_SLOTS)||4,FR_PENMAX=(FRC&&FRC.FR_PENMAX)||3;
+var FR_SLOTS=(FRC&&FRC.FR_SLOTS)||4,FR_PENMAX=(FRC&&FRC.FR_PENMAX)||6,FR_FLOOR=(FRC&&FRC.FR_FLOOR)||2;
 var FR_EXP=(FRC&&FRC.FR_EXP)||10; // rounds a contract stays on offer before it is swapped
 function frFix(F){if(!F.act){F.act=GOODS.slice();F.order=GOODS.slice();}if(!F.mv)F.mv={};while(F.up&&F.up.length<FR_SLOTS)F.up.push(null);return F;}
 var FRD={};
@@ -2031,11 +2036,12 @@ function frCan(p,i){var c=S.fr&&S.fr.up[i];return !!c&&S.draws===0&&!S.pending&&
 function frAny(p){return !!S.fr&&S.fr.up.some(function(c,i){return c&&frCan(p,i);});}
 function frPen(c){ // the price drops when the good's current city is closer to the market than its usual cities
   var F=S&&S.fr,s=F&&F.src[c.g];if(!s||s===c.m)return 0;
-  var tb=Math.max(FRB[0],Math.min(FRB[1],Math.round(frDist(s,c.m)*FRB[2])+FRB[3]))+(frSide(c.m)===0?FR_NB:0);
-  return Math.max(0,Math.min(FR_PENMAX,c.b-tb));
+  var d=frDist(s,c.m),sh=d<=4,tb=Math.max(sh?FR_FLOOR:FRB[0],Math.min(FRB[1],Math.round(d*FRB[2])+FRB[3]))+(!sh&&frSide(c.m)===0?FR_NB:0);
+  return Math.max(0,Math.min(sh?FR_PENMAX:3,c.b-tb));
 }
-function frPts(c){return c.b+c.r-frPen(c);}
-function frArrow(c){var d=c.r-frPen(c);if(!d)return '';var up=d>0;return '<b class="ar '+(up?'up':'dn')+'" title="'+(up?'Price up ':'Price down ')+Math.abs(d)+'"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(up?'M6 10V2M2.5 5.5L6 2l3.5 3.5':'M6 2v8M2.5 6.5L6 10l3.5-3.5')+'"/></svg></b>';}
+function frRB(c){var F=S&&S.fr,s=F&&F.src[c.g];return Math.min(c.r,(s&&frDist(s,c.m)<=4)?1:FR_CAP);}
+function frPts(c){return c.b+frRB(c)-frPen(c);}
+function frArrow(c){var d=frRB(c)-frPen(c);if(!d)return '';var up=d>0;return '<b class="ar '+(up?'up':'dn')+'" title="'+(up?'Price up ':'Price down ')+Math.abs(d)+'"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(up?'M6 10V2M2.5 5.5L6 2l3.5 3.5':'M6 2v8M2.5 6.5L6 10l3.5-3.5')+'"/></svg></b>';}
 function frNote(t){var F=S.fr,e=F.ev;if(e.seq>0&&e.rd===F.round){e.txt+=' '+t;}else F.ev={seq:e.seq+1,kind:'note',txt:t,rd:F.round};}
 function frTr(c){return Math.max(1,Math.ceil(frPts(c)/FR_TPP));} // trains a delivery uses: 1 per 3 points, rounded up
 function frCost(p,c){var s=S.fr.src[c.g];if(s===c.m)return null;var sp=dijkstra(s,c.m,wfFor(p));return sp?sp.cost:null;}
@@ -2414,6 +2420,7 @@ function claimsFromState(){
   var cl={},closed={};
   ROUTES.forEach(function(r){var o=owner(r.id),e=cl[r.key]||(cl[r.key]=[-1,-1]);e[r.lane]=(o===null?-1:o);
   });
+  if(ui.hc)ROUTES.forEach(function(r){if(owner(r.id)===null&&!hcOpt(r))closed[r.key+'|'+r.lane]=1;});
   return {cl:cl,closed:closed};
 }
 function syncMap(init){
@@ -2712,7 +2719,13 @@ function renderLog(){ // recent moves, newest first, with each bot's name and pl
   }
   b.innerHTML=h;
 }
+function hcOpt(r){ // the way the selected hand card can pay for this route, or null
+  var hc=ui.hc;if(!hc||!S||S.over||!myTurn()||S.draws!==0||owner(r.id)!==null)return null;
+  var p=S.players[me()];if(claimBlock(p,r))return null;
+  var os=payOptions(p,r).filter(function(o){return hc==='loco'?o.color===null:o.color===hc;});return os.length?os[0]:null;
+}
 function render(){
+  if(ui.hc&&!(S&&!S.over&&S.phase==='play'&&myTurn()&&S.draws===0&&S.players[me()].hand[ui.hc]>0))ui.hc=null;
   liftToast();
   if(!S)return;
   if(ui.sel!==ui.lastSel){ui.moreOpts=false;ui.lastSel=ui.sel;}
@@ -2749,7 +2762,7 @@ function render(){
   mh+='<button class="mk tdeck" data-act="tickets" '+(myTurn()&&canDrawTickets()?'':'disabled')+' aria-label="Draw destination tickets"><span class="card tback"><svg viewBox="0 0 40 70" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="3" y="3" width="34" height="64" rx="3" fill="none" stroke="#8a6a3a" stroke-width="1"/><rect x="5.5" y="5.5" width="29" height="59" rx="2" fill="none" stroke="#8a6a3a" stroke-width=".5"/><text x="20" y="15" text-anchor="middle" font-size="4.1" letter-spacing=".5" fill="#7a5a2a" font-family="IM Fell English SC,Georgia,serif">DESTINATION</text><g transform="translate(0,-6)"><circle cx="20" cy="35" r="9.5" fill="none" stroke="#b58a3c" stroke-width="1"/><circle cx="20" cy="35" r="7" fill="none" stroke="#b58a3c" stroke-width=".5"/><path d="M20 24.5v21M9.5 35h21" stroke="#8a6a3a" stroke-width=".8"/><path d="M20 27.5l1.6 5.9 5.9 1.6-5.9 1.6-1.6 5.9-1.6-5.9-5.9-1.6 5.9-1.6z" fill="#b58a3c"/></g></svg><span class="n">'+S.ticketDeck.length+'</span></span></button></div>';
   $('market').innerHTML=mh;
   var hh='<div class="h"><span>Your hand</span><span>'+cardTotal(p0)+' cards</span></div><div class="hand">';
-  ['red','blue','green','yellow','black','white','orange','pink','loco'].forEach(function(c){var n=p0.hand[c];hh+='<div class="hc'+(n?'':' z')+'">'+cardHTML(c)+'<span class="cnt">'+n+'</span></div>';});
+  ['red','blue','green','yellow','black','white','orange','pink','loco'].forEach(function(c){var n=p0.hand[c];var canh=n&&S.phase==='play'&&myTurn()&&S.draws===0;hh+='<div class="hc'+(n?'':' z')+(ui.hc===c?' sel':'')+'"'+(canh?' data-act="handc" data-hc="'+c+'" role="button" tabindex="0" aria-pressed="'+(ui.hc===c)+'" aria-label="'+CN[c]+' cards: show routes they can claim"':'')+'>'+cardHTML(c)+'<span class="cnt">'+n+'</span></div>';});
   $('hand').innerHTML=hh+'</div>';
   var items=[],nd=0;p0.tickets.forEach(function(ti,k){var t=TICKETS[ti],d=connected(p0,t.a,t.b);if(d)nd++;items.push({ti:ti,t:t,d:d,k:k});});
   items.sort(function(x,y){return (x.d?1:0)-(y.d?1:0)||x.k-y.k;});
@@ -3070,10 +3083,10 @@ function netWhy(e){
 }
 function netMsg(t){var m=$('net-msg');if(m)m.textContent=t||'';var w=$('net-who');if(w)w.hidden=true;}
 function netName(){var n=nameOf(selId());return String(n||'').trim();}
-function netSig(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||k==='nv'))?undefined:v;});} // to compare two games
-function netBody(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'))?undefined:v;});} // what is sent: the game and its version number together // what is shared: everything except this phone's own seat and profile
+function netSig(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||k==='nv'||(S.isim&&S.phase==='setup'&&(k==='pending'||k==='gpick'))))?undefined:v;});} // to compare two games
+function netBody(){return JSON.stringify(S,function(k,v){return (this===S&&(k==='seat'||k==='who'||(S.isim&&S.phase==='setup'&&(k==='pending'||k==='gpick'))))?undefined:v;});} // what is sent: the game and its version number together // what is shared: everything except this phone's own seat and profile
 function ntr(){if(DBG){(window.__nlog=window.__nlog||[]).push([Date.now()%100000].concat([].slice.call(arguments)));}}
-function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];NET.beat=0;NET.seen=[0,0];NET.left=null;NET.lbl='';NET.lsh=false;NET.kicked=false;NET.nd=0;try{NET.nd=+localStorage.getItem('gr.nd.'+code)||0;}catch(e){}NET.poked=0;}
+function netReset(code,seat,who,v){clearTimeout(NET.timer);NET.on=true;NET.code=code;NET.seat=seat;NET.who=who;NET.v=v;NET.sig='';NET.busy=false;NET.pend=null;NET.err=0;NET.seenAt=Date.now();NET.names=['',''];NET.pk='';NET.beat=0;NET.seen=[0,0];NET.left=null;NET.lbl='';NET.lsh=false;NET.kicked=false;NET.nd=0;try{NET.nd=+localStorage.getItem('gr.nd.'+code)||0;}catch(e){}NET.poked=0;}
 function netOff(){clearTimeout(NET.timer);NET.on=false;NET.code='';NET.pend=null;NET.busy=false;}
 function netEnter(){applyName();resetBoard();pickSel={};$('ov-setup').hidden=true;ML.home();render();save();runAI();}
 function netCreate(){
@@ -3088,7 +3101,7 @@ function netCreate(){
       if(v!==null&&v!==undefined){if(++tries>8)throw new Error('busy');return pick();}
       clearTimeout(aiTimer);
       newGame(bots.length+1,false,2,[nm,'Player 2'].concat(bots.map(function(b){return PNAME[b];})),P.diff||'normal');
-      S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=selId();S.hot=true;S.seat=0;S.net={code:code};S.drv=0;S.nv=1;
+      S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=selId();S.hot=true;S.seat=0;S.net={code:code};S.drv=0;S.nv=1;S.isim=1;
       var sig=netSig(),body=netBody();
       return netReq('PUT',code,{h:{v:1,t:Date.now(),w:0,p0:Date.now(),n0:nm,n1:'',m:MAP.id,ver:MAPVER,sv:NET_SV,b:BUILD},s:body}).then(function(){
         netReset(code,0,S.who,1);NET.sig=sig;NET.names=[nm,''];
@@ -3138,9 +3151,36 @@ function netLoad(raw,v){ // put a game that came from the room into S, as this p
   NET.kicked=false;
   if(!g||!g.players||g.ver!==MAPVER||!g.net)return false;
   if(g.players[NET.seat]&&g.players[NET.seat].ai){NET.kicked=true;return false;}
-  v=Math.max(+g.nv||0,v||0);g.hot=true;g.seat=NET.seat;g.who=NET.who;g.nv=v;
+  v=Math.max(+g.nv||0,v||0);g.hot=true;g.seat=NET.seat;g.who=NET.who;g.nv=v;netPend(g);
   clearTimeout(aiTimer);S=g;NET.v=v;NET.seenAt=Date.now();ntr('load',v,g.tc);
   applyName();NET.sig=netSig();return true;
+}
+function netPend(g){ // starting tickets are chosen on each phone at the same time: my own pending choice is worked out here, never sent
+  if(g&&g.isim&&g.phase==='setup'){var mp=g.players[g.seat];g.pending=(mp&&!mp.ai&&!mp.ik&&NET.pk!==g.gid)?{pid:g.seat,cards:mp.offer.slice(),min:2,initial:true}:null;}
+}
+function netSetupCheck(){if(!S.players.every(function(p){return p.ai||p.ik;}))return;S.phase='play';S.pending=null;}
+function netSendPick(keepIdx){ // the guest's phone: hand the choice to the host's phone, which writes it into the game
+  var pd=S.pending;if(!pd)return false;
+  var k=keepIdx.slice(),gid=S.gid;NET.pk=gid;S.pending=null;
+  netReq('PUT',NET.code+'/pk/'+S.seat,{g:gid,k:k,t:Date.now()}).then(function(){toast('Tickets chosen.',2200);}).catch(function(){NET.pk='';if(S&&S.gid===gid){netPend(S);render();}toast('Could not send your choice. Try again.',3200);});
+  return true;
+}
+function netApplyPick(pid,ks){
+  var p=S.players[pid],keep=p.offer.filter(function(c,i){return ks.indexOf(i)>=0;}),back=p.offer.filter(function(c,i){return ks.indexOf(i)<0;});
+  recA('k',[keep,back,1],pid);
+  keep.forEach(function(t){p.tickets.push(t);});back.forEach(function(t){S.ticketDeck.push(t);});
+  p.ik=1;L(nm(p)+' kept '+keep.length+' of 3 starting tickets.',pid);netSetupCheck();
+  save();render();netPush();runAI();
+}
+function netPicks(){ // the host's phone: has the other player chosen yet?
+  if(!S||!S.isim||S.phase!=='setup'||S.seat!==0||NET.busy||NET.pend!==null||S.over)return;
+  var pid=1,p=S.players[pid];if(!p||p.ai||p.ik)return;
+  netReq('GET',NET.code+'/pk/'+pid).then(function(pk){
+    if(!pk||pk.g!==S.gid||!Array.isArray(pk.k)||S.phase!=='setup'||p.ik||NET.busy||NET.pend!==null)return;
+    var ks=pk.k.filter(function(i){return i===0||i===1||i===2;});
+    if(ks.length<2||ks.length>3)return;
+    netApplyPick(pid,ks);
+  }).catch(function(){});
 }
 function netAttach(){ // a saved online game was reopened: catch up with the room
   var code=S.net.code;
@@ -3216,7 +3256,7 @@ function netTick(){
     netBeat();
     if((h.v||0)<NET.v&&NET.pend===null){ntr('heal',h.v,NET.v);NET.v=h.v||0;NET.sig='';NET.pend=true;netFlush();return;} // the room fell behind this phone (an old write landed late): send this phone's game again
     if((h.v||0)>NET.v)return netReq('GET',NET.code+'/s').then(function(raw){if(NET.busy||typeof raw!=='string')return;netTake(raw,h.v);});
-    netBots();
+    netPicks();netBots();
   }).catch(function(){NET.err++;if(NET.err===2)render();}).then(function(){if(NET.err===0&&$('status')&&/server/.test($('status').textContent))render();netSched();});
 }
 function netBots(){ // the person who was running the bots has gone quiet: this phone takes over
@@ -3249,7 +3289,7 @@ function netConflict(){ // the other phone wrote first: theirs stands
     NET.pend=null;toast('The other phone moved first. Showing the latest game.',3200);netTake(room.s,room.h.v||0,true);
   }).catch(function(){NET.err++;});
 }
-function netMine(){if(S&&S.net){S.drv=S.seat;netPush();}} // called after this person's own move
+function netMine(){if(S&&S.net&&!(S.isim&&S.phase==='setup'&&S.seat!==0)){S.drv=S.seat;netPush();}} // called after this person's own move
 function runNet(){
   netBeat();netLeftCheck();
   if(!NET.on||NET.code!==S.net.code){if(S.over){ui.busy=false;render();save();return;}netAttach();return;}
@@ -3271,6 +3311,7 @@ function netStatusHTML(){
     if(NET.left!=null&&NET.left!==S.seat)h+='<div class="nstat warn">'+esc(op.name)+' left the game. <button type="button" class="plink" data-act="netleft">Choose what happens</button></div>';
     else if(need()===o&&netGone(o))h+='<div class="nstat">'+esc(op.name)+' has been away a while. <button type="button" class="plink" data-act="netbotask">Let a bot take over</button></div>';
   }
+  if(S.isim&&S.phase==='setup'&&!S.pending&&!S.over){var wp=S.players.filter(function(p){return !p.ai&&!p.ik&&p.id!==S.seat;})[0];h+='<div class="nstat">'+(wp?'Waiting for '+esc(wp.name)+' to choose starting tickets.':'Starting the game\u2026')+'</div>';}
   if(NET.err>1)h+='<div class="nstat warn">Can\u2019t reach the game server. Your moves are kept on this phone and will send when it is back.</div>';
   return h;
 }
@@ -3382,7 +3423,7 @@ function netAgain(){ // same room, same players, same bots: a fresh game
     var names=old.players.map(function(p){return p.name;}),diff=old.diff||'normal',who=NET.who,seat=NET.seat,code=NET.code;
     clearTimeout(aiTimer);
     newGame(old.players.length-1,false,2,names,diff);
-    S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=who;S.hot=true;S.seat=seat;S.net={code:code};S.drv=seat;S.nv=NET.v;
+    S.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);S.who=who;S.hot=true;S.seat=seat;S.net={code:code};S.drv=seat;S.nv=NET.v;S.isim=1;netPend(S);
     NET.sig='';NET.pend=null;NET.lsh=false;
     ui.rvFor=null;ui.rvTok=(ui.rvTok||0)+1;$('ov-end').hidden=true;
     applyName();resetBoard();pickSel={};ML.home();render();save();runAI();
@@ -3725,14 +3766,16 @@ function onClick(e){
   if(!myTurn()&&a!=='pass')return;
   if(a==='frdeliver'){if(ui.frSel!=null&&doDeliver(ui.frSel)){var dl=S.fr.last;ui.hold+=1800;toast('Delivered '+GN[dl.g]+' to '+esc(dl.m)+': <b>+'+dl.pts+'</b> for '+dl.tr+' train'+(dl.tr===1?'':'s')+(dl.bonus?' and the variety bonus':''),3200);afterHuman();}return;}
   if(a==='face'){if(doDrawFace(+b.getAttribute('data-i')))afterHuman();return;}
+  if(a==='handc'){var hcc=b.getAttribute('data-hc');ui.hc=(ui.hc===hcc)?null:hcc;ui.sel=null;ui.frSel=null;render();if(ui.hc)toast('Tap a lit route to claim it with '+(hcc==='loco'?'locomotives':CN[hcc])+'.',2400);return;}
   if(a==='deck'){if(doDrawDeck()!==null)afterHuman();return;}
   if(a==='tickets'){if(doDrawTickets()){pickSel={};render();save();netMine();}return;}
   if(a==='claim'){var o=curOpts[+b.getAttribute('data-i')],cr=ui.sel;if(o&&o.rid!==undefined){cr=o.rid;o=o.o;}if(o&&doClaim(cr,o))afterHuman();return;}
   if(a==='pass'){if(!hasAction(cur())){doPass();afterHuman();}return;}
 }
 function boot(data){
-  ML.onTap(function(key,ln){
+  ML.onTap(window.__tapcb=function(key,ln){
     if(!S)return;
+    if(ui.hc&&key){var hid=RID[key+'|'+ln],hr=ROUTES[hid],ho=hr&&hcOpt(hr);if(ho){ui.hc=null;if(doClaim(hid,ho))afterHuman();else render();return;}if(hr){ML.deny(hr.key,hr.lane);toast('Not with that card.',1400);}return;}
     ui.frSel=null;
     if(!key){ui.sel=null;}else{var id=RID[key+'|'+ln];ui.sel=(ui.sel===id||(ui.sel!==null&&ROUTES[ui.sel].twin===id))?null:id;
       if(ui.sel!==null){var sh0=routeStatus(ROUTES[ui.sel]);if(sh0.short&&ROUTES[ui.sel].twin!==null&&owner(ROUTES[ui.sel].twin)===null&&owner(ui.sel)===null&&!routeStatus(ROUTES[ROUTES[ui.sel].twin]).short)sh0={};if(sh0.short){ui.sel=null;ML.deny(ROUTES[id].key,ROUTES[id].lane);toast(sh0.short,1800);}}}
@@ -3762,7 +3805,7 @@ function boot(data){
     else toast('Online play is not set up in this copy of the game.',4200);
   }
 }
-(DBG?window:{}).__iron={FRB:FRB,frDist:frDist,frBase:frBase,HOMES:HOMES,MARKETS:MARKETS,GOODS:GOODS,doDeliver:doDeliver,frCan:frCan,frRound:frRound,SMART:SMART,simNames:function(names,diff){newGame(names.length-1,true,undefined,names,diff);var g=0;while(!S.over&&g++<3000)aiStep();return S;},STYLES:STYLES,tunnelResolve:tunnelResolve,sim:sim,newGame:newGame,aiStep:aiStep,state:function(){return S;},TICKETS:TICKETS,ROUTES:ROUTES,C:C,CITY_IDS:CITY_IDS,RID:RID,TRAINS:TRAINS,cardTotal:cardTotal,longestTrail:longestTrail,
+(DBG?window:{}).__iron={hcOpt:hcOpt,FRB:FRB,frDist:frDist,frBase:frBase,HOMES:HOMES,MARKETS:MARKETS,GOODS:GOODS,doDeliver:doDeliver,frCan:frCan,frRound:frRound,SMART:SMART,simNames:function(names,diff){newGame(names.length-1,true,undefined,names,diff);var g=0;while(!S.over&&g++<3000)aiStep();return S;},STYLES:STYLES,tunnelResolve:tunnelResolve,sim:sim,newGame:newGame,aiStep:aiStep,state:function(){return S;},TICKETS:TICKETS,ROUTES:ROUTES,C:C,CITY_IDS:CITY_IDS,RID:RID,TRAINS:TRAINS,cardTotal:cardTotal,longestTrail:longestTrail,
   ui:ui,render:render,planFor:planFor,payOptions:payOptions,canClaim:canClaim,doClaim:doClaim,claimBlock:claimBlock,dijkstra:dijkstra,connected:connected,
   setState:function(s){S=s;resetBoard();render();},resetBoard:resetBoard,focusTicket:focusTicket,cur:cur,RPTS:RPTS};
 
@@ -3830,7 +3873,7 @@ function frRulesHTML(){
   var sn=FRP.sideNames||['one','the other'],ml=MARKETS.slice(0,-1).join(', ')+' or '+MARKETS[MARKETS.length-1],ex=7;
   return '<b>Freight:</b> '+numWord(GOODS.length)+' goods sit in source cities on the map. They appear one at a time: the first at round '+FR_START+', then one more every '+FR_STEP+' rounds. Up to '+numWord(FR_SLOTS)+' public contracts ask for goods to reach a market ('+ml+'). The contracts on offer are spread across the '+sn[0]+' and '+sn[1]+' markets when possible, and never the same city. When your own routes link the good\u2019s city to the market, you can <b>deliver</b>. That takes your turn, pays the contract and uses some of your trains: 1 per '+FR_TPP+' points, rounded up (a '+ex+'-point contract uses '+Math.ceil(ex/FR_TPP)+'). The contract is then replaced. An unclaimed contract pays 1 more each round, up to +'+FR_CAP+' (a green arrow). If a good\u2019s current city is close to the market, the price is lower (a red arrow). A contract that is not delivered within '+FR_EXP+' rounds expires and is swapped for a new one. Deliver '+FR_BONUS_N+' different goods for a one-time +'+FR_BONUS+'. Every '+FR_EVERY+' rounds '+(FR_MOVES===1?'one source moves':numWord(FR_MOVES)+' sources move')+', and the move is shown a round ahead.';
 }
-var BUILD='2026.12.30.8'; // change this each time you upload a new version
+var BUILD='2026.12.30.9'; // change this each time you upload a new version
 function fillMapText(){
   var T=MAP.text||{},e=$('su-intro');
   if($('su-ver'))$('su-ver').textContent='Version '+BUILD+' \u00b7 '+MAP.name;

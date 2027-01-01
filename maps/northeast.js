@@ -6,7 +6,7 @@ var G=window.GR_MAPS=window.GR_MAPS||{};
 G.northeast={
  id:'northeast',
  name:'Northeast Corridor',
- ver:'m2',                       // bump if route numbering changes: older saved games are then ignored
+ ver:'m3',                       // bump if route numbering changes: older saved games are then ignored
  w:1536,h:1024,                  // map size in map units
  art:{tex:'map-art.webp',height:'height.png'},
  text:{
@@ -109,8 +109,8 @@ G.northeast={
  ['Cleveland','Pittsburgh',3,'',0,['yellow']],
  ['Toronto','Hamilton',2,'',18,['orange']],
  ['Hamilton','Buffalo',1,'',-10,['gray']],
- ['Montreal','Trois-Rivières',3,'',0,['white']],
- ['Trois-Rivières','Quebec City',5,'',-30,['black']],
+ ['Montreal','Trois-Rivières',3,'D',0,['white','orange']],
+ ['Trois-Rivières','Quebec City',5,'D',-30,['black','blue']],
  ['Syracuse','Utica',2,'',0,['green']],
  ['Utica','Albany',3,'',0,['black']],
  ['Albany','Poughkeepsie',3,'',0,['white']],
@@ -133,7 +133,7 @@ G.northeast={
  ['Kingston','Utica',3,'',0,['gray']],
  ['Kingston','Syracuse',2,'',0,['blue']],
  ['Cleveland','Hamilton',4,'F',0,['red']]],
- locos:{'Cleveland|Hamilton':2,'Rochester|Toronto':1,'Toronto|Kingston':2,'Portland|Boston':1,'Richmond|New York':2},
+ locos:{'Cleveland|Hamilton':1,'Rochester|Toronto':1,'Toronto|Kingston':1,'Portland|Boston':1,'Richmond|New York':2},
  tickets:[['Toronto','Portland'],['Syracuse','Poughkeepsie'],['Baltimore','Buffalo'],['Toronto','Utica'],['Harrisburg','Cleveland'],
 ['Bangor','Concord'],['Rochester','Cleveland'],['Saint John','Trois-Rivi\u00e8res'],['Albany','Altoona'],['Fredericton','Williamsport'],
 ['Ottawa','Utica'],['New York','Kingston'],['Kingston','Cleveland'],['New York','Boston'],['Portland','Springfield'],
